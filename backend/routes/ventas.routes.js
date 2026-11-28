@@ -11,9 +11,9 @@ const router = Router();
 
 router.use(verificarToken);
 
-router.post('/', crearVenta);
-router.get('/', listarVentas);
-router.get('/:id', obtenerVenta);
+router.post('/', permitirRoles('Administrador', 'Gerente', 'Cajero'), crearVenta);
+router.get('/', permitirRoles('Administrador', 'Gerente', 'Cajero'), listarVentas);
+router.get('/:id', permitirRoles('Administrador', 'Gerente', 'Cajero'), obtenerVenta);
 // Ajusta los nombres de roles según los que tengan en la tabla de roles xd -- falta que el lidel me confirme
 router.patch('/:id/anular', permitirRoles('Administrador', 'Gerente'), anularVenta);
 
