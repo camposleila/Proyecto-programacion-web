@@ -1,5 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Trash2, Eye, X, CheckCircle2, AlertCircle, FileText } from 'lucide-react';
+import {
+  Plus,
+  Trash2,
+  Eye,
+  X,
+  CheckCircle2,
+  AlertCircle,
+  FileText,
+  Search,
+  RotateCcw
+} from 'lucide-react';
 import {
   listarCompras,
   obtenerDetalleCompra,
@@ -24,20 +34,43 @@ function hoyISO() {
   return `${g('year')}-${g('month')}-${g('day')}`;
 }
 
+// Normaliza cualquier fecha ISO/timestamp a YYYY-MM-DD en zona horaria de El Salvador para comparar rangos
+function normalizarFechaISO(iso) {
+  if (!iso) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(iso))) return String(iso);
+  const partes = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/El_Salvador',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(new Date(iso));
+  const g = (t) => partes.find((p) => p.type === t)?.value;
+  return `${g('year')}-${g('month')}-${g('day')}`;
+}
+
 export default function TabRegistrarCompra({ onCompraRegistrada }) {
   const usuario = getUsuario();
   const esAdmin = usuario.rol === 'Administrador';
 
-  // ── ESTADOS DE CATÁLOGOS E HISTORIAL ─────────────────────────
+  // ── ESTADOS DE CATÁLOGOS ─────────────────────────────────────
   const [proveedores, setProveedores] = useState([]);
   const [insumos, setInsumos] = useState([]);
   const [sucursales, setSucursales] = useState([]);
-  const [comprasRecientes, setComprasRecientes] = useState([]);
   const [cargandoDatos, setCargandoDatos] = useState(true);
+
+  // ── ESTADOS DEL HISTORIAL COMPLETO DE COMPRAS Y FILTROS ──────
+  const [todasLasCompras, setTodasLasCompras] = useState([]);
+  const [cargandoHistorial, setCargandoHistorial] = useState(false);
+  const [filtroSucursalHistorial, setFiltroSucursalHistorial] = useState('');
+  const [fechaDesde, setFechaDesde] = useState('');
+  const [fechaHasta, setFechaHasta] = useState('');
+  const [busquedaHistorial, setBusquedaHistorial] = useState('');
 
   // ── ESTADOS DEL ENCABEZADO DE COMPRA (MAESTRO) ───────────────
   const [idProveedor, setIdProveedor] = useState('');
-  const [idSucursal, setIdSucursal] = useState(usuario.id_sucursal ? String(usuario.id_sucursal) : '');
+  const [idSucursal, setIdSucursal] = useState(
+    usuario.id_sucursal ? String(usuario.id_sucursal) : ''
+  );
   const [numeroDocumento, setNumeroDocumento] = useState('');
   const [fechaCompra, setFechaCompra] = useState(hoyISO());
   const [condicionPago, setCondicionPago] = useState('CONTADO');
@@ -45,7 +78,6 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
   const [aplicaIva, setAplicaIva] = useState(true);
 
   // ── ESTADOS DE LÍNEAS DE INSUMOS (DETALLE) ───────────────────
-  // Cada fila representa un insumo comprado con cantidad (hasta 3 decimales) y costo unitario
   const [detalles, setDetalles] = useState([
     { id_insumo: '', cantidad: '1', costo_unitario: '' }
   ]);
@@ -57,25 +89,53 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
   const [detalleModal, setDetalleModal] = useState(null);
   const [cargandoModal, setCargandoModal] = useState(false);
 
-  // Carga inicial paralela de proveedores activos, insumos activos, sucursales y últimas compras
+// Trae todas las compras paginando en bloques de 100 (respetando el límite máximo del backend)
+  async function cargarHistorialCompleto(sucursal = filtroSucursalHistorial) {
+    setCargandoHistorial(true);
+    setErrorForm('');
+    try {
+      const acumulador = [];
+      let paginaActual = 1;
+      let totalPaginas = 1;
+
+      do {
+        const params = { pagina: paginaActual, limite: 100 };
+        if (sucursal) params.id_sucursal = Number(sucursal);
+
+        const resp = await listarCompras(params);
+        const lote = resp?.compras ?? [];
+        acumulador.push(...lote);
+
+        totalPaginas = Number(resp?.paginas ?? 1);
+        paginaActual += 1;
+      } while (paginaActual <= totalPaginas && paginaActual <= 20);
+
+      setTodasLasCompras(acumulador);
+    } catch (err) {
+      setErrorForm(err.message || 'No se pudo cargar el historial de compras.');
+    } finally {
+      setCargandoHistorial(false);
+    }
+  }
+
+  // Carga inicial paralela de proveedores, insumos, sucursales y todas las compras
   async function cargarTodo() {
     setCargandoDatos(true);
     try {
-      const [listaProv, listaIns, listaSuc, respCompras] = await Promise.all([
+      const [listaProv, listaIns, listaSuc] = await Promise.all([
         listarProveedores({ todos: false }),
         listarInsumosActivos(),
-        listarSucursales(),
-        listarCompras({ pagina: 1, limite: 15, id_sucursal: idSucursal || undefined })
+        listarSucursales()
       ]);
       setProveedores(listaProv);
       setInsumos(listaIns);
       setSucursales(listaSuc);
-      setComprasRecientes(respCompras?.compras ?? []);
 
-      // Si es Administrador y aún no tiene sucursal seleccionada, toma la primera disponible
       if (!idSucursal && listaSuc.length > 0) {
         setIdSucursal(String(listaSuc[0].id_sucursal));
       }
+
+      await cargarHistorialCompleto(filtroSucursalHistorial);
     } catch (err) {
       setErrorForm(err.message || 'No se pudieron cargar los catálogos iniciales');
     } finally {
@@ -88,8 +148,44 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Recarga desde backend cuando cambia el filtro de sucursal
+  useEffect(() => {
+    if (!cargandoDatos) {
+      cargarHistorialCompleto(filtroSucursalHistorial);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtroSucursalHistorial]);
+
+  // Filtra en vivo la lista completa por rango de fechas (Desde / Hasta) y búsqueda de texto
+  const comprasFiltradas = useMemo(() => {
+    const q = busquedaHistorial.trim().toLowerCase();
+    return todasLasCompras.filter((c) => {
+      const fechaItem = normalizarFechaISO(c.fecha_compra);
+      if (fechaDesde && fechaItem < fechaDesde) return false;
+      if (fechaHasta && fechaItem > fechaHasta) return false;
+      if (q) {
+        const doc = String(c.numero_documento || '').toLowerCase();
+        const prov = String(c.proveedor_nombre || '').toLowerCase();
+        if (!doc.includes(q) && !prov.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [todasLasCompras, fechaDesde, fechaHasta, busquedaHistorial]);
+
+  // Suma total monetaria de las compras visibles bajo el filtro seleccionado
+  const totalMontoFiltrado = useMemo(
+    () => r2(comprasFiltradas.reduce((acc, c) => acc + Number(c.total || 0), 0)),
+    [comprasFiltradas]
+  );
+
+  function limpiarFiltrosHistorial() {
+    setFechaDesde('');
+    setFechaHasta('');
+    setBusquedaHistorial('');
+    if (esAdmin) setFiltroSucursalHistorial('');
+  }
+
   // ── CÁLCULOS FISCALES EN TIEMPO REAL ─────────────────────────
-  // En compras a proveedores: subtotal = suma(cantidad * costo_unitario), IVA = 13% si aplica CCF
   const totales = useMemo(() => {
     const subtotal = r2(
       detalles.reduce((acc, fila) => {
@@ -117,7 +213,6 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
       prev.map((fila, i) => {
         if (i !== indice) return fila;
         const actualizada = { ...fila, [campo]: valor };
-        // Si selecciona un insumo y el costo está vacío, sugiere su costo_promedio actual
         if (campo === 'id_insumo' && valor) {
           const insumoEncontrado = insumos.find((ins) => String(ins.id_insumo) === String(valor));
           if (insumoEncontrado && !fila.costo_unitario && Number(insumoEncontrado.costo_promedio) > 0) {
@@ -135,7 +230,6 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
     setErrorForm('');
     setMensajeOk('');
 
-    // Validaciones previas en cliente antes de disparar la transacción en PostgreSQL
     if (!idProveedor) return setErrorForm('Selecciona un proveedor activo.');
     if (!idSucursal) return setErrorForm('Selecciona la sucursal que recibe la compra.');
     if (!numeroDocumento.trim()) return setErrorForm('Ingresa el número de factura o CCF del proveedor.');
@@ -147,7 +241,6 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
       return setErrorForm('La fecha de vencimiento no puede ser anterior a la fecha de compra.');
     }
 
-    // Validar que no haya insumos vacíos o duplicados (el backend rechaza insumos repetidos en la misma compra)
     const idsUsados = new Set();
     const detallesLimpios = [];
     for (let i = 0; i < detalles.length; i += 1) {
@@ -189,15 +282,12 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
           'Compra registrada exitosamente. El inventario y los costos promedio fueron actualizados.'
       );
 
-      // Reiniciar formulario manteniendo proveedor/sucursal listos para la siguiente factura
       setNumeroDocumento('');
       setCondicionPago('CONTADO');
       setFechaVencimiento('');
       setDetalles([{ id_insumo: '', cantidad: '1', costo_unitario: '' }]);
 
-      // Recargar historial reciente y notificar al padre por si se creó una cuenta por pagar
-      const respCompras = await listarCompras({ pagina: 1, limite: 15, id_sucursal: idSucursal });
-      setComprasRecientes(respCompras?.compras ?? []);
+      await cargarHistorialCompleto(filtroSucursalHistorial);
       if (onCompraRegistrada) onCompraRegistrada();
     } catch (err) {
       setErrorForm(err.message || 'Ocurrió un error al registrar la compra.');
@@ -229,6 +319,8 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
     );
   }
 
+  const hayFiltrosActivos = Boolean(fechaDesde || fechaHasta || busquedaHistorial || (esAdmin && filtroSucursalHistorial));
+
   return (
     <div className="space-y-6">
       {/* ── FORMULARIO DE NUEVA COMPRA ─────────────────────────── */}
@@ -251,7 +343,6 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
           </label>
         </div>
 
-        {/* Alertas de éxito o error */}
         {errorForm && (
           <div className="mb-4 flex items-center gap-2 rounded-xl bg-rosa/30 px-4 py-3 text-sm font-medium text-marino">
             <AlertCircle size={18} className="shrink-0 text-red-700" />
@@ -384,7 +475,7 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
               <thead className="bg-marino text-xs uppercase text-crema">
                 <tr>
                   <th className="px-3 py-2.5">Insumo</th>
-                  <th className="w-36 px-3 py-2.5">Cantidad</th>
+                  <th className="w-40 px-3 py-2.5">Cantidad</th>
                   <th className="w-40 px-3 py-2.5">Costo Unit. ($)</th>
                   <th className="w-36 px-3 py-2.5 text-right">Subtotal Línea</th>
                   <th className="w-14 px-3 py-2.5 text-center">Quitar</th>
@@ -393,6 +484,23 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
               <tbody className="divide-y divide-marino/10">
                 {detalles.map((fila, idx) => {
                   const subLinea = r2((Number(fila.cantidad) || 0) * (Number(fila.costo_unitario) || 0));
+                  const insumoSel = insumos.find(
+                    (ins) => String(ins.id_insumo) === String(fila.id_insumo)
+                  );
+                  const rawUnidad = insumoSel
+                    ? insumoSel.unidad_abreviatura ||
+                      insumoSel.abreviatura ||
+                      insumoSel.unidad_simbolo ||
+                      insumoSel.unidad_medida?.abreviatura ||
+                      (typeof insumoSel.unidad_medida === 'string' ? insumoSel.unidad_medida : '') ||
+                      (typeof insumoSel.unidad === 'string' ? insumoSel.unidad : '')
+                    : '';
+
+                  const unidadTexto =
+                    rawUnidad && !['und', 'unidad', 'unidades'].includes(rawUnidad.trim().toLowerCase())
+                      ? rawUnidad.trim()
+                      : '';
+
                   return (
                     <tr key={idx} className="bg-white">
                       <td className="px-3 py-2">
@@ -405,22 +513,29 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
                           <option value="">-- Seleccionar insumo --</option>
                           {insumos.map((ins) => (
                             <option key={ins.id_insumo} value={ins.id_insumo}>
-                              {ins.nombre} ({ins.unidad_abreviatura || ins.unidad || 'und'})
+                              {ins.nombre}
                             </option>
                           ))}
                         </select>
                       </td>
                       <td className="px-3 py-2">
-                        <input
-                          type="number"
-                          step="0.001"
-                          min="0.001"
-                          placeholder="0.000"
-                          value={fila.cantidad}
-                          onChange={(e) => actualizarFila(idx, 'cantidad', e.target.value)}
-                          className="w-full rounded-lg border border-marino/20 bg-crema/40 px-2.5 py-1.5 text-right text-sm text-marino focus:border-marino focus:outline-none"
-                          required
-                        />
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            step="0.001"
+                            min="0.001"
+                            placeholder="0.000"
+                            value={fila.cantidad}
+                            onChange={(e) => actualizarFila(idx, 'cantidad', e.target.value)}
+                            className="w-full rounded-lg border border-marino/20 bg-crema/40 px-2.5 py-1.5 text-right text-sm text-marino focus:border-marino focus:outline-none"
+                            required
+                          />
+                          {unidadTexto && (
+                            <span className="shrink-0 text-xs font-semibold text-marino/65">
+                              {unidadTexto}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-3 py-2">
                         <input
@@ -483,21 +598,127 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
         </div>
       </form>
 
-      {/* ── HISTORIAL DE COMPRAS REGISTRADAS ───────────────────── */}
+      {/* ── HISTORIAL COMPLETO DE COMPRAS CON RANGO DE FECHAS ──── */}
       <div className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-marino/10">
-        <div className="mb-4 flex items-center gap-2">
-          <FileText size={18} className="text-marino" />
-          <h3 className="text-base font-bold text-marino">Últimas Compras Registradas</h3>
+        {/* Encabezado y resumen monetario del período */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-marino/10 pb-4">
+          <div className="flex items-center gap-2">
+            <FileText size={18} className="text-marino" />
+            <div>
+              <h3 className="text-base font-bold text-marino">
+                Historial de Compras ({comprasFiltradas.length}
+                {comprasFiltradas.length !== todasLasCompras.length
+                  ? ` de ${todasLasCompras.length}`
+                  : ''}
+                )
+              </h3>
+              <p className="text-xs text-marino/65">
+                Listado completo de facturas ingresadas; filtra por rango de fechas, proveedor o sucursal.
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-crema px-4 py-2 text-right ring-1 ring-marino/10">
+            <span className="block text-[11px] font-semibold uppercase text-marino/60">
+              Total Compras Listadas
+            </span>
+            <span className="text-base font-extrabold text-marino">
+              {moneda(totalMontoFiltrado)}
+            </span>
+          </div>
         </div>
 
-        {comprasRecientes.length === 0 ? (
+        {/* Barra profesional de filtros: Rango de fechas (Desde / Hasta), Búsqueda y Sucursal */}
+        <div className="mb-4 grid grid-cols-1 gap-3 rounded-xl bg-crema/60 p-3.5 sm:grid-cols-2 lg:grid-cols-12 lg:items-end">
+          <div className="lg:col-span-3">
+            <label className="mb-1 block text-[11px] font-bold uppercase text-marino/70">
+              Desde (Fecha)
+            </label>
+            <input
+              type="date"
+              value={fechaDesde}
+              max={fechaHasta || undefined}
+              onChange={(e) => setFechaDesde(e.target.value)}
+              className="w-full rounded-xl border border-marino/20 bg-white px-3 py-2 text-xs font-medium text-marino focus:border-marino focus:outline-none"
+            />
+          </div>
+
+          <div className="lg:col-span-3">
+            <label className="mb-1 block text-[11px] font-bold uppercase text-marino/70">
+              Hasta (Fecha)
+            </label>
+            <input
+              type="date"
+              value={fechaHasta}
+              min={fechaDesde || undefined}
+              onChange={(e) => setFechaHasta(e.target.value)}
+              className="w-full rounded-xl border border-marino/20 bg-white px-3 py-2 text-xs font-medium text-marino focus:border-marino focus:outline-none"
+            />
+          </div>
+
+          <div className={esAdmin ? 'lg:col-span-3' : 'lg:col-span-4'}>
+            <label className="mb-1 block text-[11px] font-bold uppercase text-marino/70">
+              Buscar Documento o Proveedor
+            </label>
+            <div className="relative">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-marino/45" />
+              <input
+                type="text"
+                placeholder="Ej. CCF-001 o proveedor..."
+                value={busquedaHistorial}
+                onChange={(e) => setBusquedaHistorial(e.target.value)}
+                className="w-full rounded-xl border border-marino/20 bg-white py-2 pl-8 pr-3 text-xs text-marino focus:border-marino focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {esAdmin && (
+            <div className="lg:col-span-2">
+              <label className="mb-1 block text-[11px] font-bold uppercase text-marino/70">
+                Sucursal
+              </label>
+              <select
+                value={filtroSucursalHistorial}
+                onChange={(e) => setFiltroSucursalHistorial(e.target.value)}
+                className="w-full rounded-xl border border-marino/20 bg-white px-3 py-2 text-xs font-semibold text-marino focus:border-marino focus:outline-none"
+              >
+                <option value="">General (Todas)</option>
+                {sucursales.map((s) => (
+                  <option key={s.id_sucursal} value={s.id_sucursal}>
+                    {s.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className={esAdmin ? 'lg:col-span-1' : 'lg:col-span-2'}>
+            <button
+              type="button"
+              onClick={limpiarFiltrosHistorial}
+              disabled={!hayFiltrosActivos}
+              title="Limpiar filtros"
+              className="inline-flex w-full items-center justify-center gap-1 rounded-xl border border-marino/20 bg-white px-3 py-2 text-xs font-semibold text-marino transition hover:bg-celeste/40 disabled:opacity-40"
+            >
+              <RotateCcw size={13} />
+              <span>Limpiar</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Tabla completa de compras */}
+        {cargandoHistorial ? (
           <p className="py-6 text-center text-sm text-marino/60">
-            Aún no hay compras registradas en esta sucursal.
+            Cargando historial completo de compras...
+          </p>
+        ) : comprasFiltradas.length === 0 ? (
+          <p className="py-6 text-center text-sm text-marino/60">
+            No se encontraron compras en el rango de fechas o filtros seleccionados.
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="max-h-[520px] overflow-auto rounded-xl border border-marino/10">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-marino/15 text-xs uppercase text-marino/70">
+              <thead className="sticky top-0 bg-marino text-xs uppercase text-crema">
                 <tr>
                   <th className="px-3 py-2.5">Fecha</th>
                   <th className="px-3 py-2.5">Documento</th>
@@ -509,8 +730,8 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-marino/10">
-                {comprasRecientes.map((c) => (
-                  <tr key={c.id_compra} className="hover:bg-crema/60">
+                {comprasFiltradas.map((c) => (
+                  <tr key={c.id_compra} className="bg-white hover:bg-crema/60">
                     <td className="px-3 py-2.5 text-marino/80">{fechaCorta(c.fecha_compra)}</td>
                     <td className="px-3 py-2.5 font-semibold text-marino">{c.numero_documento}</td>
                     <td className="px-3 py-2.5 text-marino">{c.proveedor_nombre}</td>
