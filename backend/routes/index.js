@@ -18,6 +18,7 @@ import parametrosLegalesRoutes from './parametros-legales.routes.js';
 import tramosRentaRoutes from './tramos-renta.routes.js';
 import clientesRoutes from './clientes.routes.js';
 import ventasRoutes from './ventas.routes.js';
+import trasladosRoutes from './traslados.routes.js';
 
 
 const router = Router();
@@ -49,5 +50,6 @@ router.use('/parametros-legales', parametrosLegalesRoutes);
 router.use('/tramos-renta', tramosRentaRoutes);
 router.use('/clientes', clientesRoutes);
 router.use('/ventas', ventasRoutes);
+router.use('/traslados', trasladosRoutes);
 
 export default router;
