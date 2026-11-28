@@ -14,10 +14,18 @@ import {
   listarTramosRenta,
   listarUsuarios
 } from '../services/personalService';
-import { generarPlanilla, listarPlanillas, obtenerPlanilla } from '../services/planillasService';
+import {
+  aprobarPlanilla,
+  eliminarBorradorPlanilla,
+  generarPlanilla,
+  listarPlanillas,
+  obtenerPlanilla,
+  pagarPlanilla
+} from '../services/planillasService';
 import { getUsuario } from '../utils/sesion';
 
 const MONEDA = new Intl.NumberFormat('es-SV', { style: 'currency', currency: 'USD' });
+const CARGOS = ['Administrador', 'Gerente', 'Barista', 'Cocinero'];
 const PESTANAS = [
   { id: 'empleados', etiqueta: 'Empleados' },
   { id: 'planillas', etiqueta: 'Planillas' },
@@ -62,6 +70,20 @@ function fechaCorta(valor) {
   return new Date(`${String(valor).slice(0, 10)}T12:00:00`).toLocaleDateString('es-SV');
 }
 
+function fechaHoraPago(valor) {
+  if (!valor) return '—';
+  const fecha = new Date(valor);
+  if (Number.isNaN(fecha.getTime())) return '—';
+  return new Intl.DateTimeFormat('es-SV', {
+    timeZone: 'America/El_Salvador',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit'
+  }).format(fecha);
+}
+
 function formatoNombre(empleado) {
   return `${empleado.nombres || ''} ${empleado.apellidos || ''}`.trim();
 }
@@ -91,6 +113,7 @@ export default function PersonalPage() {
   const [nuevoUsuario, setNuevoUsuario] = useState({ id_empleado: '', id_rol: '', nombre_usuario: '', password: '' });
   const [cargando, setCargando] = useState(false);
   const [guardando, setGuardando] = useState(false);
+  const [accionPlanilla, setAccionPlanilla] = useState('');
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useState('');
 
@@ -308,6 +331,51 @@ export default function PersonalPage() {
     }
   }
 
+  async function ejecutarAccionPlanilla(accion) {
+    const planilla = planillaDetalle?.planilla;
+    if (!planilla || accionPlanilla) return;
+
+    const confirmaciones = {
+      aprobar: 'Una vez aprobada, la planilla ya no se puede eliminar ni regenerar.',
+      pagar: 'Se marcará como pagada con la fecha de hoy y tu usuario. No se puede deshacer.',
+      eliminar: 'Se eliminará este borrador para que puedas generar la planilla nuevamente.'
+    };
+    if (!window.confirm(`${confirmaciones[accion]} ¿Continuar?`)) return;
+
+    setAccionPlanilla(accion);
+    setError('');
+    setMensaje('');
+    try {
+      if (accion === 'eliminar') {
+        await eliminarBorradorPlanilla(planilla.id_planilla);
+        setPlanillaDetalle(null);
+        setPlanillas((actuales) => actuales.filter(
+          (item) => Number(item.id_planilla) !== Number(planilla.id_planilla)
+        ));
+        setMensaje('Borrador eliminado. Puedes generar nuevamente la planilla.');
+        return;
+      }
+
+      const actualizada = accion === 'aprobar'
+        ? await aprobarPlanilla(planilla.id_planilla)
+        : await pagarPlanilla(planilla.id_planilla);
+      if (!actualizada?.planilla || !Array.isArray(actualizada.detalle)) {
+        throw new Error('La API devolvió un formato de planilla actualizado no válido.');
+      }
+      setPlanillaDetalle(actualizada);
+      setPlanillas((actuales) => actuales.map((item) => (
+        Number(item.id_planilla) === Number(actualizada.planilla.id_planilla)
+          ? { ...item, ...actualizada.planilla }
+          : item
+      )));
+      setMensaje(accion === 'aprobar' ? 'Planilla aprobada.' : 'Planilla marcada como pagada.');
+    } catch (e) {
+      setError(e.message || 'No se pudo actualizar la planilla.');
+    } finally {
+      setAccionPlanilla('');
+    }
+  }
+
   async function guardarParametro(parametro) {
     const valor = valoresParametro[parametro.clave] || {};
     const numero = Number(valor.valor);
@@ -396,6 +464,7 @@ export default function PersonalPage() {
     { campo: 'empleados', titulo: 'Empleados' },
     { campo: 'total_neto', titulo: 'Total neto', render: (fila) => MONEDA.format(Number(fila.total_neto || 0)) },
     { campo: 'estado', titulo: 'Estado' },
+    { campo: 'fecha_pago', titulo: 'Pagada el', render: (fila) => fechaHoraPago(fila.fecha_pago) },
     {
       campo: 'acciones',
       titulo: 'Detalle',
@@ -490,22 +559,27 @@ export default function PersonalPage() {
                 <strong>Cómo se genera:</strong> la planilla incluye empleados activos de la sucursal asignada a tu usuario y calcula las deducciones legales automáticamente. No se admiten ajustes manuales en esta pantalla.
               </div>
             </div>
-            <form onSubmit={crearPlanilla} className="flex flex-wrap items-end gap-3">
-              <label className="text-sm font-medium">Año<input className="campo mt-1 w-32" type="number" min="2000" max="2100" value={anio} onChange={(evento) => setAnio(evento.target.value)} required /></label>
-              <label className="text-sm font-medium">Mes
-                <select className="campo mt-1 w-44" value={mes} onChange={(evento) => setMes(evento.target.value)}>
+            <form onSubmit={crearPlanilla} className="grid grid-cols-1 items-end gap-x-5 gap-y-4 sm:grid-cols-2 lg:grid-cols-[160px_220px_220px_auto]">
+              <label className="flex flex-col gap-2 text-sm font-medium">
+                Año
+                <input className="campo" type="number" min="2000" max="2100" value={anio} onChange={(evento) => setAnio(evento.target.value)} required />
+              </label>
+              <label className="flex flex-col gap-2 text-sm font-medium">
+                Mes
+                <select className="campo" value={mes} onChange={(evento) => setMes(evento.target.value)}>
                   {Array.from({ length: 12 }, (_, indice) => (
                     <option key={indice + 1} value={indice + 1}>{new Date(2026, indice, 1).toLocaleDateString('es-SV', { month: 'long' })}</option>
                   ))}
                 </select>
               </label>
-              <label className="text-sm font-medium">Quincena
-                <select className="campo mt-1 w-36" value={quincena} onChange={(evento) => setQuincena(Number(evento.target.value))}>
+              <label className="flex flex-col gap-2 text-sm font-medium">
+                Quincena
+                <select className="campo" value={quincena} onChange={(evento) => setQuincena(Number(evento.target.value))}>
                   <option value="1">1 · días 1–15</option>
                   <option value="2">2 · día 16 a fin de mes</option>
                 </select>
               </label>
-              <button type="submit" className="btn-oscuro" disabled={guardando}>Generar planilla</button>
+              <button type="submit" className="btn-oscuro min-h-[42px] justify-self-start whitespace-nowrap" disabled={guardando}>Generar planilla</button>
             </form>
           </div>
           <div className="space-y-3">
@@ -643,31 +717,43 @@ export default function PersonalPage() {
             ['nit', 'NIT · 0000-000000-000-0', 'text'],
             ['numero_isss', 'Número ISSS', 'text'],
             ['numero_afp', 'Número AFP', 'text'],
-            ['cargo', 'Cargo', 'text'],
+            ['cargo', 'Cargo', 'select'],
             ['salario_mensual', 'Salario mensual', 'number'],
             ['fecha_ingreso', 'Fecha de ingreso', 'date']
           ].map(([campo, etiqueta, tipo]) => (
             <label key={campo} className="text-sm font-medium">
               {etiqueta}
-              <input
-                className="campo mt-1"
-                type={tipo}
-                inputMode={['dui', 'nit'].includes(campo) ? 'numeric' : undefined}
-                maxLength={campo === 'dui' ? 10 : campo === 'nit' ? 17 : undefined}
-                pattern={campo === 'dui' ? '\\d{8}-\\d' : campo === 'nit' ? '\\d{4}-\\d{6}-\\d{3}-\\d' : undefined}
-                min={tipo === 'number' ? '0' : undefined}
-                step={tipo === 'number' ? '0.01' : undefined}
-                required
-                value={formEmpleado[campo]}
-                onChange={(evento) => {
-                  const valor = campo === 'dui'
-                    ? formatearDui(evento.target.value)
-                    : campo === 'nit'
-                      ? formatearNit(evento.target.value)
-                      : evento.target.value;
-                  setFormEmpleado({ ...formEmpleado, [campo]: valor });
-                }}
-              />
+              {campo === 'cargo' ? (
+                <select
+                  className="campo mt-1"
+                  required
+                  value={formEmpleado[campo]}
+                  onChange={(evento) => setFormEmpleado({ ...formEmpleado, [campo]: evento.target.value })}
+                >
+                  <option value="">Seleccionar cargo</option>
+                  {CARGOS.map((cargo) => <option key={cargo} value={cargo}>{cargo}</option>)}
+                </select>
+              ) : (
+                <input
+                  className="campo mt-1"
+                  type={tipo}
+                  inputMode={['dui', 'nit'].includes(campo) ? 'numeric' : undefined}
+                  maxLength={campo === 'dui' ? 10 : campo === 'nit' ? 17 : undefined}
+                  pattern={campo === 'dui' ? '\\d{8}-\\d' : campo === 'nit' ? '\\d{4}-\\d{6}-\\d{3}-\\d' : undefined}
+                  min={tipo === 'number' ? '0' : undefined}
+                  step={tipo === 'number' ? '0.01' : undefined}
+                  required
+                  value={formEmpleado[campo]}
+                  onChange={(evento) => {
+                    const valor = campo === 'dui'
+                      ? formatearDui(evento.target.value)
+                      : campo === 'nit'
+                        ? formatearNit(evento.target.value)
+                        : evento.target.value;
+                    setFormEmpleado({ ...formEmpleado, [campo]: valor });
+                  }}
+                />
+              )}
             </label>
           ))}
           <label className="text-sm font-medium">
@@ -733,14 +819,18 @@ export default function PersonalPage() {
         ancho="max-w-6xl"
       >
         {planillaDetalle && (
-          <DetallePlanilla planillaDetalle={planillaDetalle} />
+          <DetallePlanilla
+            planillaDetalle={planillaDetalle}
+            accionEnCurso={accionPlanilla}
+            onAccion={ejecutarAccionPlanilla}
+          />
         )}
       </Modal>
     </div>
   );
 }
 
-function DetallePlanilla({ planillaDetalle }) {
+function DetallePlanilla({ planillaDetalle, accionEnCurso, onAccion }) {
   const planilla = planillaDetalle.planilla || {};
   const detalle = planillaDetalle.detalle || [];
   const totales = planillaDetalle.totales || {};
@@ -773,10 +863,32 @@ function DetallePlanilla({ planillaDetalle }) {
           ['Neto total', totales.salario_neto]
         ].map(([etiqueta, valor]) => <div key={etiqueta} className="rounded-xl border border-oliva/30 p-3"><p className="text-xs text-oliva">{etiqueta}</p><p className="text-lg font-bold">{MONEDA.format(Number(valor || 0))}</p></div>)}
       </div>
+      {planilla.estado === 'PAGADA' && (
+        <p role="status" className="rounded-xl border border-celeste bg-celeste/30 p-4 text-sm">
+          Pagada el {fechaHoraPago(planilla.fecha_pago)} por {planilla.usuario_paga || 'usuario no disponible'}.
+        </p>
+      )}
       <div className="rounded-xl border border-celeste bg-celeste/30 p-4 text-sm">
         <strong>Planilla autocalculada:</strong> esta vista es de consulta. Los importes y deducciones no se pueden modificar.
       </div>
       <Tabla columnas={columnas} datos={detalle} clave="id_planilla_detalle" mensajeVacio="La planilla no contiene empleados." />
+      {planilla.estado === 'BORRADOR' && (
+        <div className="flex flex-wrap justify-end gap-2 border-t border-oliva/20 pt-4">
+          <button type="button" className="btn-claro text-red-700" onClick={() => onAccion('eliminar')} disabled={Boolean(accionEnCurso)}>
+            {accionEnCurso === 'eliminar' ? 'Eliminando…' : 'Eliminar borrador'}
+          </button>
+          <button type="button" className="btn-oscuro" onClick={() => onAccion('aprobar')} disabled={Boolean(accionEnCurso)}>
+            {accionEnCurso === 'aprobar' ? 'Aprobando…' : 'Aprobar planilla'}
+          </button>
+        </div>
+      )}
+      {planilla.estado === 'APROBADA' && (
+        <div className="flex justify-end border-t border-oliva/20 pt-4">
+          <button type="button" className="btn-oscuro" onClick={() => onAccion('pagar')} disabled={Boolean(accionEnCurso)}>
+            {accionEnCurso === 'pagar' ? 'Registrando pago…' : 'Marcar como pagada'}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
