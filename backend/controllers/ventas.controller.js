@@ -439,44 +439,66 @@ export async function crearVenta(req, res, next) {
 }
 
 // GET /api/ventas
+// Alcance por rol (lo decide el token, no el frontend):
+//   Administrador -> todas (puede filtrar por ?id_sucursal=)
+//   Gerente       -> solo su sucursal
+//   Cajero        -> solo sus propias ventas
+// Filtros opcionales: ?estado=&tipo_documento=&fecha_desde=&fecha_hasta=&id_turno=
 export async function listarVentas(req, res, next) {
   try {
-    const { id_sucursal, tipo_documento, estado, fecha_desde, fecha_hasta } = req.query;
+    const { id_sucursal, id_turno, tipo_documento, estado, fecha_desde, fecha_hasta } = req.query;
+    const { rol, id_usuario, id_sucursal: sucursalToken } = req.usuario;
     const condiciones = [];
     const valores = [];
+    const agregar = (sql, valor) => {
+      valores.push(valor);
+      condiciones.push(sql.replace('?', `$${valores.length}`));
+    };
 
-    if (id_sucursal !== undefined && id_sucursal !== '') {
+    // 1. Aislamiento según el rol
+    if (rol === 'Cajero') {
+      agregar('v.id_usuario = ?', id_usuario);
+    } else if (rol === 'Gerente') {
+      agregar('v.id_sucursal = ?', sucursalToken);
+    } else if (id_sucursal !== undefined && id_sucursal !== '') {
       if (!esIdValido(id_sucursal)) {
         return res.status(400).json({ ok: false, mensaje: 'id_sucursal debe ser un entero positivo' });
       }
-      valores.push(Number(id_sucursal));
-      condiciones.push(`v.id_sucursal = $${valores.length}`);
+      agregar('v.id_sucursal = ?', Number(id_sucursal));
+    }
+
+    // 2. Filtros opcionales
+    if (id_turno !== undefined && id_turno !== '') {
+      if (!esIdValido(id_turno)) {
+        return res.status(400).json({ ok: false, mensaje: 'id_turno debe ser un entero positivo' });
+      }
+      agregar('v.id_turno = ?', Number(id_turno));
     }
 
     if (tipo_documento !== undefined && tipo_documento !== '') {
       if (!TIPOS_DOCUMENTO.has(tipo_documento)) {
         return res.status(400).json({ ok: false, mensaje: 'tipo_documento debe ser FACTURA o CCF' });
       }
-      valores.push(tipo_documento);
-      condiciones.push(`v.tipo_documento = $${valores.length}`);
+      agregar('v.tipo_documento = ?', tipo_documento);
     }
 
     if (estado !== undefined && estado !== '') {
       if (estado !== 'EMITIDA' && estado !== 'ANULADA') {
         return res.status(400).json({ ok: false, mensaje: 'estado debe ser EMITIDA o ANULADA' });
       }
-      valores.push(estado);
-      condiciones.push(`v.estado = $${valores.length}`);
+      agregar('v.estado = ?', estado);
     }
 
-    if (typeof fecha_desde === 'string' && fecha_desde.trim() !== '') {
-      valores.push(fecha_desde.trim());
-      condiciones.push(`v.fecha >= $${valores.length}::timestamptz`);
-    }
-
-    if (typeof fecha_hasta === 'string' && fecha_hasta.trim() !== '') {
-      valores.push(fecha_hasta.trim());
-      condiciones.push(`v.fecha <= $${valores.length}::timestamptz`);
+    for (const [valor, sql, nombre] of [
+      [fecha_desde, 'v.fecha >= ?::timestamptz', 'fecha_desde'],
+      [fecha_hasta, 'v.fecha <= ?::timestamptz', 'fecha_hasta']
+    ]) {
+      if (typeof valor === 'string' && valor.trim() !== '') {
+        if (Number.isNaN(Date.parse(valor.trim()))) {
+          return res.status(400).json({ ok: false, mensaje: `${nombre} no es una fecha válida` });
+        }
+        agregar(sql, valor.trim());
+      }
     }
 
     const where = condiciones.length > 0 ? `WHERE ${condiciones.join(' AND ')}` : '';
@@ -485,10 +507,12 @@ export async function listarVentas(req, res, next) {
       `SELECT v.*,
               c.nombre AS cliente_nombre,
               c.nrc AS cliente_nrc,
-              s.nombre AS sucursal_nombre
+              s.nombre AS sucursal_nombre,
+              u.nombre_usuario
        FROM venta v
        LEFT JOIN cliente c ON c.id_cliente = v.id_cliente
        JOIN sucursal s ON s.id_sucursal = v.id_sucursal
+       JOIN usuario u ON u.id_usuario = v.id_usuario
        ${where}
        ORDER BY v.fecha DESC, v.id_venta DESC`,
       valores
@@ -510,6 +534,18 @@ export async function obtenerVenta(req, res, next) {
 
     const idVenta = Number(id);
 
+    // Mismo alcance por rol que listarVentas: una venta ajena responde 404
+    const { rol, id_usuario, id_sucursal: sucursalToken } = req.usuario;
+    const valores = [idVenta];
+    let filtroRol = '';
+    if (rol === 'Cajero') {
+      valores.push(id_usuario);
+      filtroRol = 'AND v.id_usuario = $2';
+    } else if (rol === 'Gerente') {
+      valores.push(sucursalToken);
+      filtroRol = 'AND v.id_sucursal = $2';
+    }
+
     const ventaRes = await query(
       `SELECT v.*,
               c.nombre AS cliente_nombre,
@@ -521,8 +557,8 @@ export async function obtenerVenta(req, res, next) {
        FROM venta v
        LEFT JOIN cliente c ON c.id_cliente = v.id_cliente
        JOIN sucursal s ON s.id_sucursal = v.id_sucursal
-       WHERE v.id_venta = $1`,
-      [idVenta]
+       WHERE v.id_venta = $1 ${filtroRol}`,
+      valores
     );
 
     if (ventaRes.rows.length === 0) {
