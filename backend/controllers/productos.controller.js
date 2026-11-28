@@ -1,4 +1,5 @@
 import { query, withTransaction } from '../config/db.js';
+import { borrarImagenProducto, URL_PRODUCTOS } from '../middleware/subirImagen.js';
 
 const MAX_NOMBRE = 120;
 
@@ -159,7 +160,7 @@ export async function listarProductos(req, res, next) {
 
     const resultado = await query(
   `SELECT p.id_producto, p.id_categoria, c.nombre AS categoria,
-          p.tipo_producto, p.nombre, p.precio_venta, p.activo
+          p.tipo_producto, p.nombre, p.precio_venta, p.imagen_url, p.activo
    FROM producto p
    JOIN categoria c ON c.id_categoria = p.id_categoria
    ${where}
@@ -183,7 +184,7 @@ export async function obtenerProducto(req, res, next) {
 
     const resultado = await query(
   `SELECT p.id_producto, p.id_categoria, c.nombre AS categoria,
-          p.tipo_producto, p.nombre, p.precio_venta, p.activo
+          p.tipo_producto, p.nombre, p.precio_venta, p.imagen_url, p.activo
    FROM producto p
    JOIN categoria c ON c.id_categoria = p.id_categoria
    WHERE p.id_producto = $1`,
@@ -298,7 +299,7 @@ export async function actualizarProducto(req, res, next) {
 
       const prodRes = await client.query(
         `SELECT p.id_producto, p.id_categoria, c.nombre AS categoria,
-                p.tipo_producto, p.nombre, p.precio_venta, p.activo
+                p.tipo_producto, p.nombre, p.precio_venta, p.imagen_url, p.activo
          FROM producto p
          JOIN categoria c ON c.id_categoria = p.id_categoria
          WHERE p.id_producto = $1`,
@@ -385,7 +386,7 @@ export async function darDeBajaProducto(req, res, next) {
       const eliminado = await client.query(
         `DELETE FROM producto
          WHERE id_producto = $1
-         RETURNING id_producto, nombre`,
+         RETURNING id_producto, nombre, imagen_url`,
         [Number(id)]
       );
 
@@ -406,6 +407,9 @@ export async function darDeBajaProducto(req, res, next) {
       });
     }
 
+    // El producto ya no existe: su imagen tampoco hace falta
+    borrarImagenProducto(resultado.eliminado.imagen_url);
+
     return res.json({
       ok: true,
       mensaje: 'Producto eliminado correctamente',
@@ -420,6 +424,82 @@ export async function darDeBajaProducto(req, res, next) {
       });
     }
 
+    next(err);
+  }
+}
+
+// PUT /api/productos/:id/imagen   (multipart/form-data, campo "imagen": JPG, PNG o WEBP de hasta 2 MB)
+// Guarda el archivo en backend/uploads/productos y actualiza imagen_url. Reemplaza la imagen anterior.
+export async function subirImagen(req, res, next) {
+  const archivo = req.file;
+  try {
+    const { id } = req.params;
+    if (!esIdValido(id)) {
+      if (archivo) borrarImagenProducto(`${URL_PRODUCTOS}/${archivo.filename}`);
+      return res.status(400).json({ ok: false, mensaje: 'El id debe ser un número válido' });
+    }
+    if (!archivo) {
+      return res.status(400).json({ ok: false, mensaje: 'Adjunta una imagen en el campo "imagen"' });
+    }
+
+    const nuevaUrl = `${URL_PRODUCTOS}/${archivo.filename}`;
+
+    const resultado = await withTransaction(async (client) => {
+      const actual = await client.query(
+        'SELECT imagen_url FROM producto WHERE id_producto = $1 FOR UPDATE',
+        [Number(id)]
+      );
+      if (actual.rows.length === 0) return null;
+
+      await client.query(
+        'UPDATE producto SET imagen_url = $1 WHERE id_producto = $2',
+        [nuevaUrl, Number(id)]
+      );
+      return { anterior: actual.rows[0].imagen_url };
+    });
+
+    if (!resultado) {
+      borrarImagenProducto(nuevaUrl);
+      return res.status(404).json({ ok: false, mensaje: 'Producto no encontrado' });
+    }
+
+    if (resultado.anterior && resultado.anterior !== nuevaUrl) {
+      borrarImagenProducto(resultado.anterior);
+    }
+
+    res.json({ ok: true, data: { id_producto: Number(id), imagen_url: nuevaUrl } });
+  } catch (err) {
+    if (archivo) borrarImagenProducto(`${URL_PRODUCTOS}/${archivo.filename}`);
+    next(err);
+  }
+}
+
+// DELETE /api/productos/:id/imagen   Quita la imagen del producto y borra el archivo
+export async function quitarImagen(req, res, next) {
+  try {
+    const { id } = req.params;
+    if (!esIdValido(id)) {
+      return res.status(400).json({ ok: false, mensaje: 'El id debe ser un número válido' });
+    }
+
+    const resultado = await withTransaction(async (client) => {
+      const actual = await client.query(
+        'SELECT imagen_url FROM producto WHERE id_producto = $1 FOR UPDATE',
+        [Number(id)]
+      );
+      if (actual.rows.length === 0) return null;
+
+      await client.query('UPDATE producto SET imagen_url = NULL WHERE id_producto = $1', [Number(id)]);
+      return { anterior: actual.rows[0].imagen_url };
+    });
+
+    if (!resultado) {
+      return res.status(404).json({ ok: false, mensaje: 'Producto no encontrado' });
+    }
+
+    borrarImagenProducto(resultado.anterior);
+    res.json({ ok: true, data: { id_producto: Number(id), imagen_url: null } });
+  } catch (err) {
     next(err);
   }
 }

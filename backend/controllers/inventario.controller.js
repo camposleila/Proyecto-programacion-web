@@ -1,6 +1,8 @@
 import { query, withTransaction } from '../config/db.js';
 
 const TIPOS_VALIDOS = ['COMPRA', 'VENTA', 'AJUSTE', 'ANULACION'];
+// TRASLADO solo se puede filtrar: lo registra el flujo de /traslados, no el POST manual
+const TIPOS_FILTRO = [...TIPOS_VALIDOS, 'TRASLADO'];
 
 const esIdValido = (valor) => Number.isInteger(Number(valor)) && Number(valor) > 0;
 const esNumeroDistintoDeCero = (valor) =>
@@ -153,8 +155,8 @@ export async function listarMovimientos(req, res, next) {
     }
 
     if (tipo_movimiento !== undefined && tipo_movimiento !== '') {
-      if (!TIPOS_VALIDOS.includes(tipo_movimiento)) {
-        return res.status(400).json({ ok: false, mensaje: `tipo_movimiento debe ser uno de: ${TIPOS_VALIDOS.join(', ')}` });
+      if (!TIPOS_FILTRO.includes(tipo_movimiento)) {
+        return res.status(400).json({ ok: false, mensaje: `tipo_movimiento debe ser uno de: ${TIPOS_FILTRO.join(', ')}` });
       }
       valores.push(tipo_movimiento);
       condiciones.push(`mi.tipo_movimiento = $${valores.length}`);

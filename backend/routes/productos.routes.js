@@ -4,9 +4,12 @@ import {
   obtenerProducto,
   crearProducto,
   actualizarProducto,
-  darDeBajaProducto
+  darDeBajaProducto,
+  subirImagen,
+  quitarImagen
 } from '../controllers/productos.controller.js';
 import { verificarToken, permitirRoles } from '../middleware/auth.js';
+import { subirImagenProducto } from '../middleware/subirImagen.js';
 
 const router = Router();
 
@@ -18,5 +21,9 @@ router.get('/:id', verificarToken, obtenerProducto);
 router.post('/', verificarToken, permitirRoles('Administrador', 'Gerente'), crearProducto);
 router.put('/:id', verificarToken, permitirRoles('Administrador', 'Gerente'), actualizarProducto);
 router.delete('/:id', verificarToken, permitirRoles('Administrador', 'Gerente'), darDeBajaProducto);
+
+// Imagen del producto (multipart/form-data, campo "imagen")
+router.put('/:id/imagen', verificarToken, permitirRoles('Administrador', 'Gerente'), subirImagenProducto, subirImagen);
+router.delete('/:id/imagen', verificarToken, permitirRoles('Administrador', 'Gerente'), quitarImagen);
 
 export default router;
