@@ -182,8 +182,8 @@ export default function TabProveedores() {
         </div>
       )}
       {mensajeOk && (
-        <div className="flex items-center gap-2 rounded-xl bg-oliva/20 px-4 py-3 text-sm font-medium text-marino">
-          <CheckCircle2 size={18} className="shrink-0 text-oliva" />
+        <div className="mensaje-exito flex items-center gap-2 px-4 py-3 font-medium">
+          <CheckCircle2 size={18} className="shrink-0 text-marino" />
           <span>{mensajeOk}</span>
         </div>
       )}

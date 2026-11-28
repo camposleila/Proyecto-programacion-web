@@ -114,3 +114,24 @@ export async function listarVentasResumen(idSucursal = '', fechaDesde = '') {
 
   return respuesta.data ?? respuesta;
 }
+
+export async function listarVentas(filtros = {}) {
+  const parametros = new URLSearchParams();
+  for (const [clave, valor] of Object.entries(filtros)) {
+    if (valor !== undefined && valor !== null && valor !== '') {
+      parametros.set(clave, valor);
+    }
+  }
+  const query = parametros.toString();
+  const respuesta = await api.get(`/ventas${query ? `?${query}` : ''}`);
+  const ventas = respuesta.data ?? respuesta;
+  if (!Array.isArray(ventas)) {
+    throw new Error('La API devolvió un formato de ventas no válido.');
+  }
+  return ventas;
+}
+
+export async function anularVenta(id) {
+  const respuesta = await api.patch(`/ventas/${id}/anular`, {});
+  return respuesta.data ?? respuesta;
+}

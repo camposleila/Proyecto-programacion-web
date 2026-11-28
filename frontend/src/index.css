@@ -4,6 +4,9 @@
 
 body { @apply bg-crema text-marino font-sans antialiased; }
 
+input[type="checkbox"],
+input[type="radio"] { accent-color: #0E1C36; }
+
 @layer components {
   .campo {
     @apply w-full rounded-xl border border-oliva/40 bg-crema px-4 py-2.5 text-sm shadow-sm
@@ -14,4 +17,5 @@ body { @apply bg-crema text-marino font-sans antialiased; }
   .etiqueta { @apply mb-1 block text-sm font-medium; }
   .btn-oscuro { @apply rounded-xl bg-marino px-4 py-2 text-sm font-semibold text-crema hover:bg-marino/90 transition; }
   .btn-claro  { @apply rounded-xl border border-oliva/50 bg-crema px-4 py-2 text-sm font-semibold hover:bg-oliva/10 transition; }
+  .mensaje-exito { @apply rounded-xl border border-celeste bg-celeste/40 p-3 text-sm text-marino; }
 }

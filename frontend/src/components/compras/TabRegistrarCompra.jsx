@@ -14,13 +14,14 @@ import {
   listarCompras,
   obtenerDetalleCompra,
   registrarCompra,
-  listarProveedores,
-  listarInsumosActivos
+  listarProveedores
 } from '../../services/comprasService';
+import { listarInsumos } from '../../services/insumoService';
 import { listarSucursales } from '../../services/catalogosService';
 import { r2, moneda, TASA_IVA } from '../../utils/dinero';
 import { fechaCorta } from '../../utils/formatos';
 import { getUsuario } from '../../utils/sesion';
+import SelectorInsumosCompra from './SelectorInsumosCompra.jsx';
 
 // Obtiene la fecha actual en formato YYYY-MM-DD según zona horaria de El Salvador
 function hoyISO() {
@@ -32,6 +33,12 @@ function hoyISO() {
   }).formatToParts(new Date());
   const g = (t) => partes.find((p) => p.type === t)?.value;
   return `${g('year')}-${g('month')}-${g('day')}`;
+}
+
+function desplazarFechaISO(fecha, dias) {
+  const [anio, mes, dia] = fecha.split('-').map(Number);
+  const desplazada = new Date(Date.UTC(anio, mes - 1, dia + dias));
+  return desplazada.toISOString().slice(0, 10);
 }
 
 // Normaliza cualquier fecha ISO/timestamp a YYYY-MM-DD en zona horaria de El Salvador para comparar rangos
@@ -62,8 +69,10 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
   const [todasLasCompras, setTodasLasCompras] = useState([]);
   const [cargandoHistorial, setCargandoHistorial] = useState(false);
   const [filtroSucursalHistorial, setFiltroSucursalHistorial] = useState('');
-  const [fechaDesde, setFechaDesde] = useState('');
-  const [fechaHasta, setFechaHasta] = useState('');
+  const [fechaHastaDefault] = useState(hoyISO);
+  const [fechaDesdeDefault] = useState(() => desplazarFechaISO(fechaHastaDefault, -1));
+  const [fechaDesde, setFechaDesde] = useState(fechaDesdeDefault);
+  const [fechaHasta, setFechaHasta] = useState(fechaHastaDefault);
   const [busquedaHistorial, setBusquedaHistorial] = useState('');
 
   // ── ESTADOS DEL ENCABEZADO DE COMPRA (MAESTRO) ───────────────
@@ -88,6 +97,7 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
   const [errorForm, setErrorForm] = useState('');
   const [detalleModal, setDetalleModal] = useState(null);
   const [cargandoModal, setCargandoModal] = useState(false);
+  const [selectorInsumos, setSelectorInsumos] = useState({ visible: false, indiceFila: null });
 
 // Trae todas las compras paginando en bloques de 100 (respetando el límite máximo del backend)
   async function cargarHistorialCompleto(sucursal = filtroSucursalHistorial) {
@@ -104,11 +114,17 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
 
         const resp = await listarCompras(params);
         const lote = resp?.compras ?? [];
+        if (!Array.isArray(lote)) {
+          throw new Error('La API devolvió un formato de historial de compras no válido.');
+        }
         acumulador.push(...lote);
 
-        totalPaginas = Number(resp?.paginas ?? 1);
+        const total = Number(resp?.total);
+        totalPaginas = Number.isFinite(total)
+          ? Math.max(1, Math.ceil(total / Number(resp?.limite || 100)))
+          : Number(resp?.paginas ?? 1);
         paginaActual += 1;
-      } while (paginaActual <= totalPaginas && paginaActual <= 20);
+      } while (paginaActual <= totalPaginas);
 
       setTodasLasCompras(acumulador);
     } catch (err) {
@@ -118,15 +134,18 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
     }
   }
 
-  // Carga inicial paralela de proveedores, insumos, sucursales y todas las compras
+  // Carga inicial paralela de proveedores, insumos activos, sucursales y compras
   async function cargarTodo() {
     setCargandoDatos(true);
     try {
       const [listaProv, listaIns, listaSuc] = await Promise.all([
         listarProveedores({ todos: false }),
-        listarInsumosActivos(),
+        listarInsumos(),
         listarSucursales()
       ]);
+      if (!Array.isArray(listaIns)) {
+        throw new Error('La API devolvió un formato de insumos no válido.');
+      }
       setProveedores(listaProv);
       setInsumos(listaIns);
       setSucursales(listaSuc);
@@ -179,8 +198,8 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
   );
 
   function limpiarFiltrosHistorial() {
-    setFechaDesde('');
-    setFechaHasta('');
+    setFechaDesde(fechaDesdeDefault);
+    setFechaHasta(fechaHastaDefault);
     setBusquedaHistorial('');
     if (esAdmin) setFiltroSucursalHistorial('');
   }
@@ -200,8 +219,68 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
   }, [detalles, aplicaIva]);
 
   // ── MANEJADORES DE FILAS DEL DETALLE ─────────────────────────
-  function agregarFila() {
-    setDetalles((prev) => [...prev, { id_insumo: '', cantidad: '1', costo_unitario: '' }]);
+  function abrirSelectorInsumos(indiceFila = null) {
+    setErrorForm('');
+    setSelectorInsumos({ visible: true, indiceFila });
+  }
+
+  function crearFilaDesdeInsumo(insumo, filaExistente = {}) {
+    const mismoInsumo = String(filaExistente.id_insumo) === String(insumo.id_insumo);
+    const costoPromedio = Number(insumo.costo_promedio);
+    return {
+      ...filaExistente,
+      id_insumo: String(insumo.id_insumo),
+      costo_unitario: mismoInsumo
+        ? filaExistente.costo_unitario
+        : costoPromedio > 0
+          ? String(costoPromedio)
+          : ''
+    };
+  }
+
+  function confirmarSeleccionInsumos(seleccionados) {
+    const { indiceFila } = selectorInsumos;
+    if (indiceFila !== null) {
+      const insumo = seleccionados[0];
+      if (!insumo) return;
+      const duplicado = detalles.some(
+        (fila, indice) => indice !== indiceFila && String(fila.id_insumo) === String(insumo.id_insumo)
+      );
+      if (duplicado) {
+        setErrorForm('Ese insumo ya está en el detalle de la compra.');
+        return;
+      }
+      setDetalles((prev) => prev.map((fila, indice) => (
+        indice === indiceFila ? crearFilaDesdeInsumo(insumo, fila) : fila
+      )));
+    } else {
+      setDetalles((prev) => {
+        const idsActuales = new Set(prev.map((fila) => String(fila.id_insumo)).filter(Boolean));
+        const nuevas = seleccionados.filter((insumo) => !idsActuales.has(String(insumo.id_insumo)));
+        const siguientes = [...prev];
+        nuevas.forEach((insumo) => {
+          const indiceVacio = siguientes.findIndex((fila) => !fila.id_insumo);
+          if (indiceVacio >= 0) {
+            siguientes[indiceVacio] = crearFilaDesdeInsumo(insumo, siguientes[indiceVacio]);
+          } else {
+            siguientes.push(crearFilaDesdeInsumo(insumo, {
+              id_insumo: '',
+              cantidad: '1',
+              costo_unitario: ''
+            }));
+          }
+        });
+        return siguientes;
+      });
+    }
+    setSelectorInsumos({ visible: false, indiceFila: null });
+  }
+
+  function agregarInsumoAlCatalogo(insumoNuevo) {
+    setInsumos((prev) => [
+      ...prev.filter((insumo) => String(insumo.id_insumo) !== String(insumoNuevo.id_insumo)),
+      insumoNuevo
+    ]);
   }
 
   function eliminarFila(indice) {
@@ -319,7 +398,12 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
     );
   }
 
-  const hayFiltrosActivos = Boolean(fechaDesde || fechaHasta || busquedaHistorial || (esAdmin && filtroSucursalHistorial));
+  const hayFiltrosActivos = Boolean(
+    fechaDesde !== fechaDesdeDefault ||
+    fechaHasta !== fechaHastaDefault ||
+    busquedaHistorial ||
+    (esAdmin && filtroSucursalHistorial)
+  );
 
   return (
     <div className="space-y-6">
@@ -350,8 +434,8 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
           </div>
         )}
         {mensajeOk && (
-          <div className="mb-4 flex items-center gap-2 rounded-xl bg-oliva/20 px-4 py-3 text-sm font-medium text-marino">
-            <CheckCircle2 size={18} className="shrink-0 text-oliva" />
+          <div className="mensaje-exito mb-4 flex items-center gap-2 px-4 py-3 font-medium">
+            <CheckCircle2 size={18} className="shrink-0 text-marino" />
             <span>{mensajeOk}</span>
           </div>
         )}
@@ -462,7 +546,7 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
             <h3 className="text-sm font-bold text-marino">Detalle de Insumos Comprados</h3>
             <button
               type="button"
-              onClick={agregarFila}
+              onClick={() => abrirSelectorInsumos()}
               className="inline-flex items-center gap-1.5 rounded-full bg-celeste px-3.5 py-1.5 text-xs font-semibold text-marino transition hover:brightness-95"
             >
               <Plus size={15} />
@@ -504,19 +588,29 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
                   return (
                     <tr key={idx} className="bg-white">
                       <td className="px-3 py-2">
-                        <select
-                          value={fila.id_insumo}
-                          onChange={(e) => actualizarFila(idx, 'id_insumo', e.target.value)}
-                          className="w-full rounded-lg border border-marino/20 bg-crema/40 px-2.5 py-1.5 text-sm text-marino focus:border-marino focus:outline-none"
-                          required
-                        >
-                          <option value="">-- Seleccionar insumo --</option>
-                          {insumos.map((ins) => (
-                            <option key={ins.id_insumo} value={ins.id_insumo}>
-                              {ins.nombre}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="flex min-w-56 items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className={`truncate text-sm font-medium ${insumoSel ? 'text-marino' : 'text-marino/50'}`}>
+                              {insumoSel?.nombre || 'Selecciona un insumo'}
+                            </p>
+                            {insumoSel && (
+                              <p className="text-xs text-marino/60">
+                                {rawUnidad || 'Unidad sin abreviatura'}
+                              </p>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => abrirSelectorInsumos(idx)}
+                            className="shrink-0 rounded-full bg-crema px-3 py-1.5 text-xs font-semibold text-marino ring-1 ring-marino/20 transition hover:bg-celeste/40"
+                            aria-label={insumoSel ? `Cambiar ${insumoSel.nombre}` : 'Buscar insumo'}
+                          >
+                            <span className="inline-flex items-center gap-1">
+                              <Search size={13} />
+                              {insumoSel ? 'Cambiar' : 'Buscar'}
+                            </span>
+                          </button>
+                        </div>
                       </td>
                       <td className="px-3 py-2">
                         <div className="flex items-center gap-2">
@@ -838,6 +932,25 @@ export default function TabRegistrarCompra({ onCompraRegistrada }) {
             )}
           </div>
         </div>
+      )}
+
+      {selectorInsumos.visible && (
+        <SelectorInsumosCompra
+          insumos={insumos}
+          idsEnDetalle={detalles
+            .filter((fila, indice) => indice !== selectorInsumos.indiceFila && fila.id_insumo)
+            .map((fila) => String(fila.id_insumo))}
+          indiceFila={selectorInsumos.indiceFila}
+          insumoInicial={
+            selectorInsumos.indiceFila !== null
+              ? detalles[selectorInsumos.indiceFila]?.id_insumo
+              : ''
+          }
+          puedeCrear={['Administrador', 'Gerente'].includes(usuario.rol)}
+          onClose={() => setSelectorInsumos({ visible: false, indiceFila: null })}
+          onConfirmar={confirmarSeleccionInsumos}
+          onInsumoCreado={agregarInsumoAlCatalogo}
+        />
       )}
     </div>
   );

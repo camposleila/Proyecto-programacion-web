@@ -23,8 +23,8 @@ export default function ModalExito({ factura, vuelto = 0, onNuevaVenta }) {
   return (
     <Modal abierto={Boolean(factura)} onCerrar={onNuevaVenta} ancho="max-w-md">
       <div className="flex flex-col items-center px-4 pb-2 pt-6 text-center">
-        <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[#34C759]">
-          <Check size={52} strokeWidth={3} className="text-crema" />
+        <div className="flex h-24 w-24 items-center justify-center rounded-full bg-celeste">
+          <Check size={52} strokeWidth={3} className="text-marino" />
         </div>
         <h2 className="mt-5 text-2xl font-bold">Pago completado exitosamente</h2>
 

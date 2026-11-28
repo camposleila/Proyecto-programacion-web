@@ -19,14 +19,16 @@ const TIPOS = {
   COMPRA: 'Compra',
   VENTA: 'Venta',
   AJUSTE: 'Ajuste',
-  ANULACION: 'Anulación'
+  ANULACION: 'Anulación',
+  TRASLADO: 'Traslado'
 };
 
 const ESTILOS = {
   COMPRA: 'bg-green-100 text-green-700',
   VENTA: 'bg-blue-100 text-blue-700',
   AJUSTE: 'bg-amber-100 text-amber-700',
-  ANULACION: 'bg-purple-100 text-purple-700'
+  ANULACION: 'bg-purple-100 text-purple-700',
+  TRASLADO: 'bg-celeste/50 text-marino'
 };
 
 export default function TablaMovimientos() {
@@ -276,6 +278,7 @@ export default function TablaMovimientos() {
             <option value="VENTA">Venta</option>
             <option value="AJUSTE">Ajuste</option>
             <option value="ANULACION">Anulación</option>
+            <option value="TRASLADO">Traslado</option>
           </select>
         </CampoFormulario>
 

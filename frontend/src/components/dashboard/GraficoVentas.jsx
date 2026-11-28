@@ -55,7 +55,7 @@ export default function GraficoVentas({ datos = [] }) {
           {/* Barras del gráfico */}
           <div className="relative grid grid-cols-7 gap-2 sm:gap-4">
 
-            {datos.map((item, indice) => (
+            {datos.map((item) => (
               <div
                 key={item.fecha}
                 className="flex min-w-0 flex-col items-center"
@@ -63,11 +63,7 @@ export default function GraficoVentas({ datos = [] }) {
                 <div className="flex h-56 w-full items-end justify-center">
 
                   <div
-                    className={`relative w-3/4 max-w-16 rounded-t-md transition-all duration-300 ${
-                      indice === datos.length - 1
-                        ? 'bg-celeste'
-                        : 'bg-marino'
-                    }`}
+                    className="relative w-3/4 max-w-16 rounded-t-md bg-celeste transition-all duration-300"
                     style={{
                       height: `${(item.total / maximo) * 100}%`
                     }}

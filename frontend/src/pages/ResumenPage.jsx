@@ -21,6 +21,7 @@ import { listarVentasResumen } from '../services/ventasService';
 import { listarProductosInventario } from '../services/productosService';
 import { listarExistencias } from '../services/inventarioService';
 import { listarSucursales } from '../services/catalogosService';
+import { getUsuario } from '../utils/sesion';
 
 const ZONA_HORARIA = 'America/El_Salvador';
 
@@ -66,6 +67,7 @@ function ultimosSieteDias() {
 }
 
 export default function ResumenPage() {
+  const esGerente = String(getUsuario().rol).toLowerCase() === 'gerente';
 
   const [ventas, setVentas] = useState([]);
   const [productos, setProductos] = useState([]);
@@ -253,10 +255,9 @@ export default function ResumenPage() {
         </div>
 
         <div className="flex flex-wrap items-end gap-3">
-
           <CampoFormulario
             id="sucursalResumen"
-            etiqueta="Sucursal"
+            etiqueta={esGerente ? 'Sucursal para consultar existencias' : 'Sucursal'}
           >
             <select
               id="sucursalResumen"
@@ -297,6 +298,12 @@ export default function ResumenPage() {
 
         </div>
       </div>
+
+      {esGerente && (
+        <div className="rounded-xl border border-celeste bg-celeste/30 p-4 text-sm">
+          <strong>Consulta de sucursales:</strong> el selector permite revisar las existencias de otra sucursal. Tus indicadores de ventas siguen limitados a la sucursal asignada a tu usuario.
+        </div>
+      )}
 
       {/* Mensajes de error */}
       {error && (
