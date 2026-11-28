@@ -10,6 +10,15 @@ const esIdValido = (valor) =>
 const esMontoValido = (valor) =>
   typeof valor === "number" && Number.isFinite(valor) && valor >= 0;
 
+// Alcance por sucursal: el Administrador ve todas (null); el Gerente solo la de su token.
+function sucursalDelUsuario(usuario) {
+  if (usuario?.rol === "Administrador") return null;
+  if (!esIdValido(usuario?.id_sucursal)) {
+    throw errorHttp(403, "Tu usuario no tiene una sucursal asignada");
+  }
+  return Number(usuario.id_sucursal);
+}
+
 // Todo el calculo se hace en CENTAVOS (numeros enteros) para evitar errores de
 // redondeo de los decimales de JavaScript (0.1 + 0.2 = 0.30000000000000004).
 const centavos = (dinero) => Math.round(Number(dinero) * 100);
@@ -123,12 +132,16 @@ async function cargarTramos(client) {
 }
 
 // Arma la planilla completa: cabecera, detalle por empleado y totales
-async function armarPlanilla(id) {
+// idSucursal: si viene, la planilla debe ser de esa sucursal (si no, se trata como inexistente)
+async function armarPlanilla(id, idSucursal = null) {
   const cabecera = await query(
-    `SELECT p.*, s.nombre AS sucursal
-        FROM planilla p JOIN sucursal s ON s.id_sucursal = p.id_sucursal
-        WHERE p.id_planilla = $1`,
-    [id],
+    `SELECT p.*, s.nombre AS sucursal, up.nombre_usuario AS usuario_paga
+        FROM planilla p
+        JOIN sucursal s ON s.id_sucursal = p.id_sucursal
+        LEFT JOIN usuario up ON up.id_usuario = p.id_usuario_paga
+        WHERE p.id_planilla = $1
+          AND ($2::int IS NULL OR p.id_sucursal = $2)`,
+    [id, idSucursal],
   );
   if (cabecera.rows.length === 0) return null;
 
@@ -166,6 +179,12 @@ export async function listarPlanillas(req, res, next) {
     const { anio, mes, estado } = req.query;
     const condiciones = [];
     const valores = [];
+
+    const idSucursal = sucursalDelUsuario(req.usuario);
+    if (idSucursal) {
+      valores.push(idSucursal);
+      condiciones.push(`p.id_sucursal = $${valores.length}`);
+    }
 
     if (esIdValido(anio)) {
       valores.push(Number(anio));
@@ -209,7 +228,7 @@ export async function obtenerPlanilla(req, res, next) {
         .status(400)
         .json({ ok: false, mensaje: "El id debe ser un número válido" });
     }
-    const planilla = await armarPlanilla(id);
+    const planilla = await armarPlanilla(id, sucursalDelUsuario(req.usuario));
     if (!planilla) {
       return res
         .status(404)
@@ -379,6 +398,7 @@ export async function generarPlanilla(req, res, next) {
 
 // Cambia el estado solo si la planilla esta en el estado esperado.
 // El UPDATE lleva "AND estado = $3": asi dos personas no pueden aprobar a la vez.
+// El Gerente solo puede cambiar planillas de su sucursal; al pagar se guarda cuándo y quién.
 async function cambiarEstado(req, res, next, desde, hacia, verbo) {
   try {
     const { id } = req.params;
@@ -388,14 +408,25 @@ async function cambiarEstado(req, res, next, desde, hacia, verbo) {
         .json({ ok: false, mensaje: "El id debe ser un número válido" });
     }
 
+    const idSucursal = sucursalDelUsuario(req.usuario);
+    const registrarPago = hacia === "PAGADA";
+
     const resultado = await query(
-      "UPDATE planilla SET estado = $1 WHERE id_planilla = $2 AND estado = $3 RETURNING id_planilla",
-      [hacia, id, desde],
+      `UPDATE planilla
+          SET estado = $1,
+              fecha_pago = CASE WHEN $5 THEN NOW() ELSE fecha_pago END,
+              id_usuario_paga = CASE WHEN $5 THEN $6::int ELSE id_usuario_paga END
+        WHERE id_planilla = $2 AND estado = $3
+          AND ($4::int IS NULL OR id_sucursal = $4)
+        RETURNING id_planilla`,
+      [hacia, id, desde, idSucursal, registrarPago, req.usuario.id_usuario],
     );
     if (resultado.rows.length === 0) {
+      // Una planilla de otra sucursal se trata como inexistente
       const existente = await query(
-        "SELECT estado FROM planilla WHERE id_planilla = $1",
-        [id],
+        `SELECT estado FROM planilla
+          WHERE id_planilla = $1 AND ($2::int IS NULL OR id_sucursal = $2)`,
+        [id, idSucursal],
       );
       if (existente.rows.length === 0) {
         return res
@@ -407,7 +438,7 @@ async function cambiarEstado(req, res, next, desde, hacia, verbo) {
         mensaje: `Solo se puede ${verbo} una planilla en estado ${desde}. Estado actual: ${existente.rows[0].estado}`,
       });
     }
-    res.json({ ok: true, data: await armarPlanilla(id) });
+    res.json({ ok: true, data: await armarPlanilla(id, idSucursal) });
   } catch (err) {
     next(err);
   }
@@ -433,10 +464,14 @@ export async function eliminarBorrador(req, res, next) {
         .json({ ok: false, mensaje: "El id debe ser un número válido" });
     }
 
+    const idSucursal = sucursalDelUsuario(req.usuario);
+
     const resultado = await withTransaction(async (client) => {
       const planilla = await client.query(
-        "SELECT estado FROM planilla WHERE id_planilla = $1 FOR UPDATE",
-        [id],
+        `SELECT estado FROM planilla
+          WHERE id_planilla = $1 AND ($2::int IS NULL OR id_sucursal = $2)
+          FOR UPDATE`,
+        [id, idSucursal],
       );
       if (planilla.rows.length === 0) return "NO_EXISTE";
       if (planilla.rows[0].estado !== "BORRADOR") return "NO_BORRADOR";
