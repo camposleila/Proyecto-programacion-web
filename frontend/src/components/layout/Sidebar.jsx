@@ -6,13 +6,13 @@ import { puedeAccederRuta } from '../../utils/constantes';
 
 const ENLACES = [
   { a: '/resumen', texto: 'Resumen', Icono: Home },
+  { a: '/caja', texto: 'Caja', Icono: Archive },
+  // El turno de caja debe estar abierto antes de iniciar una venta.
+  { a: '/catalogo', texto: 'Catálogo', Icono: FileText },
   { a: '/ventas', texto: 'Ventas', Icono: ShoppingBag },
   { a: '/inventario', texto: 'Inventario', Icono: Briefcase },
   { a: '/compras', texto: 'Compras', Icono: Truck },
-  { a: '/caja', texto: 'Caja', Icono: Archive },
-  { a: '/personal', texto: 'Personal', Icono: Users },
-  // "Catálogo" es la pantalla de toma de pedidos (POS) según el diseño
-  { a: '/catalogo', texto: 'Catálogo', Icono: FileText }
+  { a: '/personal', texto: 'Personal', Icono: Users }
 ];
 
 export default function Sidebar({ abierto }) {
@@ -21,9 +21,9 @@ export default function Sidebar({ abierto }) {
 
   return (
     <aside
-      className={`${abierto ? 'w-64' : 'w-0 overflow-hidden'} shrink-0 bg-gradient-to-b from-marino via-[#1B3455] to-[#2C4667] text-crema transition-all duration-300`}
+      className={`${abierto ? 'w-64 overflow-y-auto' : 'w-0 overflow-hidden'} sticky top-0 h-screen shrink-0 self-start bg-gradient-to-b from-marino via-[#1B3455] to-[#2C4667] text-crema transition-all duration-300`}
     >
-      <div className="flex w-64 flex-col items-center px-6 pt-10">
+      <div className="flex min-h-full w-64 flex-col items-center px-6 pt-10">
         <img src={logo} alt="Tarantines - Restaurante Típico" className="h-44 w-44 rounded-full" />
         <nav className="mt-14 w-full space-y-1">
           {enlacesVisibles.map(({ a, texto, Icono }) => (
