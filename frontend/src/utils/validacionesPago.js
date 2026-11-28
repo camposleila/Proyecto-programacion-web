@@ -4,10 +4,10 @@ const digitos = (v = '') => String(v).replace(/\D/g, '');
 
 // ─────────────── TARJETA ───────────────
 export const MARCAS = {
-  VISA: { nombre: 'Visa', largos: [13, 16, 19] },
-  MASTERCARD: { nombre: 'Mastercard', largos: [16] },
-  AMEX: { nombre: 'American Express', largos: [15] },
-  DISCOVER: { nombre: 'Discover', largos: [16, 17, 18, 19] }
+  VISA: { nombre: 'Visa', largos: [13, 16, 19], cvv: 3 },
+  MASTERCARD: { nombre: 'Mastercard', largos: [16], cvv: 3 },
+  AMEX: { nombre: 'American Express', largos: [15], cvv: 4 },
+  DISCOVER: { nombre: 'Discover', largos: [16, 17, 18, 19], cvv: 3 }
 };
 
 export function detectarMarca(numero) {
@@ -15,21 +15,11 @@ export function detectarMarca(numero) {
   if (/^4/.test(d)) return 'VISA';
   if (/^(5[1-5]|222[1-9]|22[3-9]\d|2[3-6]\d\d|27[01]\d|2720)/.test(d)) return 'MASTERCARD';
   if (/^3[47]/.test(d)) return 'AMEX';
-  if (/^(6011|65|64[4-9])/.test(d)) return 'DISCOVER';
-  return null;
-}
-
-// Algoritmo de Luhn (dígito verificador de toda tarjeta real)
-export function luhn(numero) {
-  const d = digitos(numero);
-  if (d.length < 12) return false;
-  let suma = 0;
-  for (let i = 0; i < d.length; i += 1) {
-    let n = Number(d[d.length - 1 - i]);
-    if (i % 2 === 1) { n *= 2; if (n > 9) n -= 9; }
-    suma += n;
+  const binDiscover = Number(d.slice(0, 6));
+  if (/^(6011|65|64[4-9])/.test(d) || (d.length >= 6 && binDiscover >= 622126 && binDiscover <= 622925)) {
+    return 'DISCOVER';
   }
-  return suma % 10 === 0;
+  return null;
 }
 
 // 4242 4242 4242 4242  (Amex: 3782 822463 10005)
@@ -38,6 +28,11 @@ export function formatearTarjeta(v) {
   const d = digitos(v).slice(0, marca === 'AMEX' ? 15 : 19);
   if (marca === 'AMEX') return [d.slice(0, 4), d.slice(4, 10), d.slice(10)].filter(Boolean).join(' ');
   return d.replace(/(.{4})/g, '$1 ').trim();
+}
+
+export function formatearCVV(valor, marca) {
+  const maximo = MARCAS[marca]?.cvv || 4;
+  return digitos(valor).slice(0, maximo);
 }
 
 export function formatearVencimiento(v) {
@@ -69,7 +64,6 @@ export function validarTarjeta(d, ahora = new Date()) {
   if (!n) e.numero = 'Ingresa el número de tarjeta';
   else if (!marca) e.numero = 'Solo se aceptan Visa, Mastercard, American Express o Discover';
   else if (!MARCAS[marca].largos.includes(n.length)) e.numero = `Una ${MARCAS[marca].nombre} lleva ${MARCAS[marca].largos.join(' o ')} dígitos`;
-  else if (!luhn(n)) e.numero = 'Número de tarjeta no válido (revisa los dígitos)';
 
   if (!d.titular.trim()) e.titular = 'Ingresa el nombre del titular';
   else if (!nombreValido(d.titular)) e.titular = 'Escribe nombre y apellido, solo letras';
@@ -77,6 +71,13 @@ export function validarTarjeta(d, ahora = new Date()) {
   const errExp = vencimientoValido(d.exp, ahora);
   if (!d.exp) e.exp = 'Ingresa la fecha de vencimiento';
   else if (errExp) e.exp = errExp;
+
+  const cvv = digitos(d.cvv);
+  if (!cvv) e.cvv = 'Ingresa el código de seguridad (CVV)';
+  else if (!marca) e.cvv = 'Ingresa primero un número de tarjeta válido para verificar el CVV';
+  else if (cvv.length !== MARCAS[marca].cvv) {
+    e.cvv = `El CVV de ${MARCAS[marca].nombre} debe tener ${MARCAS[marca].cvv} dígitos`;
+  }
 
   if (!/^[A-Za-z0-9-]{4,20}$/.test(d.autorizacion.trim())) e.autorizacion = 'Código de autorización / voucher de 4 a 20 caracteres';
   return { errores: e, marca, ultimos4: n.slice(-4) };
