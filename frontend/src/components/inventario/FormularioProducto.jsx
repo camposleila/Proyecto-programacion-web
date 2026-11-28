@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react';
+import { Image, X } from 'lucide-react';
 
 import Modal from '../ui/Modal.jsx';
 import CampoFormulario from '../ui/CampoFormulario.jsx';
@@ -9,7 +10,10 @@ import {
   listarCategorias,
   obtenerProducto,
   crearProducto,
-  actualizarProducto
+  actualizarProducto,
+  subirImagenProducto,
+  eliminarImagenProducto,
+  resolverUrlImagenProducto
 } from '../../services/productosService';
 
 import { listarInsumos } from '../../services/insumoService';
@@ -35,6 +39,22 @@ export default function FormularioProducto({
   const [guardando, setGuardando] = useState(false);
   const [errorCarga, setErrorCarga] = useState('');
   const [error, setError] = useState('');
+  const [imagenArchivo, setImagenArchivo] = useState(null);
+  const [imagenActual, setImagenActual] = useState(null);
+  const [quitarImagen, setQuitarImagen] = useState(false);
+  const [vistaPreviaArchivo, setVistaPreviaArchivo] = useState('');
+  const [idProductoGuardado, setIdProductoGuardado] = useState(null);
+  const idProductoActual = idProducto || idProductoGuardado;
+
+  useEffect(() => {
+    if (!imagenArchivo) {
+      setVistaPreviaArchivo('');
+      return undefined;
+    }
+    const url = URL.createObjectURL(imagenArchivo);
+    setVistaPreviaArchivo(url);
+    return () => URL.revokeObjectURL(url);
+  }, [imagenArchivo]);
 
   useEffect(() => {
     async function cargarDatos() {
@@ -61,6 +81,7 @@ export default function FormularioProducto({
             activo: producto.activo,
             receta: producto.receta || []
           });
+          setImagenActual(producto.imagen_url || producto.imagen || null);
 
           // Conserva los insumos de una receta existente.
           const adicionales = (producto.receta || [])
@@ -170,18 +191,36 @@ export default function FormularioProducto({
       receta
     };
 
+    let productoPersistido = false;
     try {
       setGuardando(true);
 
-      if (idProducto) {
-        await actualizarProducto(idProducto, datos);
+      let productoGuardado;
+      if (idProductoActual) {
+        productoGuardado = await actualizarProducto(idProductoActual, datos);
       } else {
-        await crearProducto(datos);
+        productoGuardado = await crearProducto(datos);
+      }
+      productoPersistido = true;
+
+      const idGuardado = Number(idProductoActual || productoGuardado?.id_producto);
+      if (!idProductoActual && Number.isInteger(idGuardado) && idGuardado > 0) {
+        setIdProductoGuardado(idGuardado);
+      }
+      if (imagenArchivo) {
+        if (!Number.isInteger(idGuardado) || idGuardado <= 0) {
+          throw new Error('No se recibió el identificador del producto para asociar la imagen.');
+        }
+        await subirImagenProducto(idGuardado, imagenArchivo);
+      } else if (quitarImagen && idProductoActual) {
+        await eliminarImagenProducto(idGuardado);
       }
 
       onGuardado();
     } catch (err) {
-      setError(err.message);
+      setError(productoPersistido && (imagenArchivo || quitarImagen)
+        ? `El producto se guardó, pero no se pudo completar la imagen: ${err.message}`
+        : err.message);
     } finally {
       setGuardando(false);
     }
@@ -191,7 +230,7 @@ export default function FormularioProducto({
     <Modal
       abierto={true}
       onCerrar={onCerrar}
-      titulo={idProducto ? 'Editar producto' : 'Nuevo producto'}
+      titulo={idProductoActual ? 'Editar producto' : 'Nuevo producto'}
       ancho="max-w-3xl"
       ocultarCerrar={guardando}
     >
@@ -297,7 +336,7 @@ export default function FormularioProducto({
               />
             </CampoFormulario>
 
-            {idProducto && (
+            {idProductoActual && (
               <CampoFormulario
                 id="activo"
                 etiqueta="Estado"
@@ -320,6 +359,58 @@ export default function FormularioProducto({
             )}
 
           </div>
+
+          <section className="space-y-3 rounded-xl border border-oliva/30 p-4">
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <Image size={17} />
+              Imagen del producto
+            </div>
+            <p className="text-xs text-oliva">JPG, PNG o WEBP. Tamaño máximo: 2 MB.</p>
+            {(vistaPreviaArchivo || (imagenActual && !quitarImagen)) && (
+              <img
+                src={vistaPreviaArchivo || resolverUrlImagenProducto(imagenActual)}
+                alt="Vista previa del producto"
+                className="h-36 w-full rounded-lg bg-oliva/10 object-contain"
+              />
+            )}
+            {quitarImagen && !imagenArchivo && (
+              <p className="text-sm text-oliva">La imagen actual se quitará al guardar.</p>
+            )}
+            <div className="flex flex-wrap items-center gap-3">
+              <input
+                className="campo max-w-md"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(evento) => {
+                  setError('');
+                  setImagenArchivo(evento.target.files?.[0] || null);
+                  setQuitarImagen(false);
+                }}
+              />
+              {imagenArchivo && (
+                <button
+                  type="button"
+                  className="btn-claro inline-flex items-center gap-1"
+                  onClick={() => setImagenArchivo(null)}
+                  aria-label="Quitar imagen seleccionada"
+                >
+                  <X size={15} /> Quitar selección
+                </button>
+              )}
+              {idProductoActual && imagenActual && (
+                <button
+                  type="button"
+                  className="btn-claro"
+                  onClick={() => {
+                    setImagenArchivo(null);
+                    setQuitarImagen(!quitarImagen);
+                  }}
+                >
+                  {quitarImagen ? 'Conservar imagen actual' : 'Quitar imagen actual'}
+                </button>
+              )}
+            </div>
+          </section>
 
           <hr className="border-oliva/30" />
 
