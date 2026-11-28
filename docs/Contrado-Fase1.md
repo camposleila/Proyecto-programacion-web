@@ -109,7 +109,7 @@ Respuesta 200:
       "id_empleado": 1, "id_sucursal": 1, "sucursal": "Orígenes Centro",
       "nombres": "Ana", "apellidos": "López", "dui": "01234567-8",
       "nit": null, "numero_isss": null, "numero_afp": null,
-      "cargo": "Barista", "salario_mensual": 400, "fecha_ingreso": "2026-11-13T00:00:00.000Z", "activo": true
+      "cargo": "Barista-Cocinero", "salario_mensual": 400, "fecha_ingreso": "2026-11-13T00:00:00.000Z", "activo": true
     }
   ]
 }
@@ -133,7 +133,7 @@ Body (obligatorios: `id_sucursal`, `nombres`, `apellidos`, `dui`, `cargo`, `sala
 {
   "id_sucursal": 1, "nombres": "Ana", "apellidos": "López", "dui": "01234567-8",
   "nit": "0614-010190-101-1", "numero_isss": "123456789", "numero_afp": "987654321",
-  "cargo": "Barista", "salario_mensual": 400, "fecha_ingreso": "2026-11-13"
+  "cargo": "Barista-Cocinero", "salario_mensual": 400, "fecha_ingreso": "2026-11-13"
 }
 ```
 
