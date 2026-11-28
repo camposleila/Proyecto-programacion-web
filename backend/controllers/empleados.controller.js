@@ -7,6 +7,17 @@ const esIdValido = (valor) => Number.isInteger(Number(valor)) && Number(valor) >
 const textoValido = (valor) => typeof valor === 'string' && valor.trim() !== '';
 const textoOpcional = (valor) => (textoValido(valor) ? valor.trim() : null);
 
+// Alcance por sucursal: el Administrador ve todas (null); el Gerente solo la de su token.
+function sucursalDelUsuario(usuario) {
+    if (usuario?.rol === 'Administrador') return null;
+    if (!esIdValido(usuario?.id_sucursal)) {
+    const err = new Error('Tu usuario no tiene una sucursal asignada');
+    err.status = 403;
+    throw err;
+    }
+    return Number(usuario.id_sucursal);
+}
+
 // Valida el body de POST y PUT. Devuelve un mensaje de error, o null si todo está bien.
 function validarEmpleado(body) {
     const { id_sucursal, nombres, apellidos, dui, cargo, salario_mensual, fecha_ingreso } = body;
@@ -47,6 +58,12 @@ export async function listarEmpleados(req, res, next) {
     const condiciones = [];
     const valores = [];
 
+    const idSucursal = sucursalDelUsuario(req.usuario);
+    if (idSucursal) {
+        valores.push(idSucursal);
+        condiciones.push(`e.id_sucursal = $${valores.length}`);
+    }
+
     if (activo === 'true' || activo === 'false') {
         valores.push(activo === 'true');
         condiciones.push(`e.activo = $${valores.length}`);
@@ -84,8 +101,8 @@ export async function obtenerEmpleado(req, res, next) {
         `SELECT e.*, s.nombre AS sucursal
         FROM empleado e
         JOIN sucursal s ON s.id_sucursal = e.id_sucursal
-        WHERE e.id_empleado = $1`,
-        [id]
+        WHERE e.id_empleado = $1 AND ($2::int IS NULL OR e.id_sucursal = $2)`,
+        [id, sucursalDelUsuario(req.usuario)]
     );
     if (resultado.rows.length === 0) {
         return res.status(404).json({ ok: false, mensaje: 'Empleado no encontrado' });
@@ -99,6 +116,10 @@ export async function obtenerEmpleado(req, res, next) {
 // POST /api/empleados
 export async function crearEmpleado(req, res, next) {
     try {
+    // El Gerente solo puede contratar en su sucursal: se usa la del token, no la del body
+    const idSucursal = sucursalDelUsuario(req.usuario);
+    if (idSucursal) req.body = { ...req.body, id_sucursal: idSucursal };
+
     const error = validarEmpleado(req.body);
     if (error) return res.status(400).json({ ok: false, mensaje: error });
 
@@ -127,6 +148,11 @@ export async function actualizarEmpleado(req, res, next) {
     if (!esIdValido(id)) {
         return res.status(400).json({ ok: false, mensaje: 'El id debe ser un número válido' });
     }
+
+    // El Gerente solo edita empleados de su sucursal y no puede moverlos a otra
+    const idSucursalUsuario = sucursalDelUsuario(req.usuario);
+    if (idSucursalUsuario) req.body = { ...req.body, id_sucursal: idSucursalUsuario };
+
     const error = validarEmpleado(req.body);
     if (error) return res.status(400).json({ ok: false, mensaje: error });
 
@@ -141,11 +167,11 @@ export async function actualizarEmpleado(req, res, next) {
                 numero_isss = $6, numero_afp = $7, cargo = $8, salario_mensual = $9,
                 fecha_ingreso = COALESCE($10::date, fecha_ingreso),
                 activo = COALESCE($11::boolean, activo)
-            WHERE id_empleado = $12
+            WHERE id_empleado = $12 AND ($13::int IS NULL OR id_sucursal = $13)
             RETURNING *`,
         [id_sucursal, nombres.trim(), apellidos.trim(), dui.trim(), textoOpcional(nit),
             textoOpcional(numero_isss), textoOpcional(numero_afp), cargo.trim(), salario_mensual,
-            fecha_ingreso ?? null, typeof activo === 'boolean' ? activo : null, id]
+            fecha_ingreso ?? null, typeof activo === 'boolean' ? activo : null, id, idSucursalUsuario]
         );
         const fila = resultado.rows[0];
         if (fila && fila.activo === false) {
@@ -174,10 +200,14 @@ export async function darDeBajaEmpleado(req, res, next) {
         return res.status(400).json({ ok: false, mensaje: 'No puedes darte de baja a ti mismo' });
     }
 
+    const idSucursal = sucursalDelUsuario(req.usuario);
+
     const encontrado = await withTransaction(async (client) => {
         const resultado = await client.query(
-        'UPDATE empleado SET activo = false WHERE id_empleado = $1 RETURNING id_empleado',
-        [id]
+        `UPDATE empleado SET activo = false
+          WHERE id_empleado = $1 AND ($2::int IS NULL OR id_sucursal = $2)
+          RETURNING id_empleado`,
+        [id, idSucursal]
         );
         if (resultado.rows.length === 0) return false;
         await client.query('UPDATE usuario SET activo = false WHERE id_empleado = $1', [id]);
