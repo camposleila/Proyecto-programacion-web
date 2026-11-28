@@ -147,3 +147,7 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+# Imágenes subidas por los usuarios (se conserva solo la carpeta)
+backend/uploads/productos/*
+!backend/uploads/productos/.gitkeep
