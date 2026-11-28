@@ -78,6 +78,7 @@ CREATE TABLE producto (
     tipo_producto  VARCHAR(10) NOT NULL
                    CHECK (tipo_producto IN ('ELABORADO','REVENTA')),
     precio_venta   NUMERIC(12,2) NOT NULL CHECK (precio_venta >= 0), -- IVA incluido
+    imagen_url     VARCHAR(255),                      -- ruta pública, ej. /uploads/productos/producto-1-....jpg
     activo         BOOLEAN NOT NULL DEFAULT TRUE
 );
 
@@ -101,11 +102,36 @@ CREATE TABLE movimiento_inventario (
     id_insumo        INT NOT NULL REFERENCES insumo(id_insumo),
     id_usuario       INT REFERENCES usuario(id_usuario),
     tipo_movimiento  VARCHAR(10) NOT NULL
-                     CHECK (tipo_movimiento IN ('COMPRA','VENTA','AJUSTE','ANULACION')),
+                     CHECK (tipo_movimiento IN ('COMPRA','VENTA','AJUSTE','ANULACION','TRASLADO')),
     cantidad         NUMERIC(14,3) NOT NULL,         -- positivo entra, negativo sale
-    referencia       VARCHAR(30),                    -- 'VENTA', 'COMPRA'
+    referencia       VARCHAR(30),                    -- 'VENTA', 'COMPRA', 'TRASLADO'
     id_referencia    INT,
     fecha            TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Pedido de insumos entre sucursales: la sucursal destino lo solicita y
+-- la sucursal origen lo aprueba o rechaza. Al aprobarlo se mueve el stock
+-- (dos movimientos TRASLADO: salida en origen y entrada en destino).
+CREATE TABLE traslado (
+    id_traslado          INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id_sucursal_origen   INT NOT NULL REFERENCES sucursal(id_sucursal),  -- envía el stock
+    id_sucursal_destino  INT NOT NULL REFERENCES sucursal(id_sucursal),  -- pide el stock
+    id_usuario_solicita  INT NOT NULL REFERENCES usuario(id_usuario),
+    id_usuario_responde  INT REFERENCES usuario(id_usuario),
+    estado               VARCHAR(10) NOT NULL DEFAULT 'PENDIENTE'
+                         CHECK (estado IN ('PENDIENTE','APROBADO','RECHAZADO','CANCELADO')),
+    nota                 VARCHAR(250),                   -- motivo del pedido
+    motivo_respuesta     VARCHAR(250),                   -- motivo del rechazo
+    fecha_solicitud      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    fecha_respuesta      TIMESTAMPTZ,
+    CONSTRAINT ck_traslado_sucursales CHECK (id_sucursal_origen <> id_sucursal_destino)
+);
+
+CREATE TABLE traslado_detalle (
+    id_traslado  INT NOT NULL REFERENCES traslado(id_traslado),
+    id_insumo    INT NOT NULL REFERENCES insumo(id_insumo),
+    cantidad     NUMERIC(12,3) NOT NULL CHECK (cantidad > 0),
+    PRIMARY KEY (id_traslado, id_insumo)
 );
 
 /* ---------------------------------------------------------------------
