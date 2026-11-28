@@ -2,6 +2,8 @@ import { query } from '../config/db.js';
 
 const MAX_NOMBRE = 60;
 const CONTIENE_NUMEROS = /\d/;
+const MENSAJE_CON_PRODUCTOS =
+  'No se puede eliminar una categoría con productos; muévelos a otra categoría primero';
 
 const esIdValido = (valor) => Number.isInteger(Number(valor)) && Number(valor) > 0;
 const textoValido = (valor) => typeof valor === 'string' && valor.trim() !== '';
@@ -117,5 +119,42 @@ export async function actualizarCategoria(req, res, next) {
     res.json({ ok: true, data: resultado.rows[0] });
   } catch (err) {
     responderErrorBD(err, res, next);
+  }
+}
+
+// DELETE /api/categorias/:id  (borrado físico)
+// Solo se puede borrar una categoría que no tenga productos (activos o inactivos).
+export async function eliminarCategoria(req, res, next) {
+  try {
+    const { id } = req.params;
+    if (!esIdValido(id)) {
+      return res.status(400).json({ ok: false, mensaje: 'El id debe ser un número válido' });
+    }
+
+    // Borra solo si no tiene productos, en una sola sentencia
+    const resultado = await query(
+      `DELETE FROM categoria c
+       WHERE c.id_categoria = $1
+         AND NOT EXISTS (SELECT 1 FROM producto p WHERE p.id_categoria = c.id_categoria)
+       RETURNING id_categoria, nombre`,
+      [Number(id)]
+    );
+
+    if (resultado.rows.length > 0) {
+      return res.json({ ok: true, mensaje: 'Categoría eliminada correctamente', data: resultado.rows[0] });
+    }
+
+    // No se borró: o no existe, o tiene productos
+    const existe = await query('SELECT 1 FROM categoria WHERE id_categoria = $1', [Number(id)]);
+    if (existe.rows.length === 0) {
+      return res.status(404).json({ ok: false, mensaje: 'Categoría no encontrada' });
+    }
+    return res.status(409).json({ ok: false, mensaje: MENSAJE_CON_PRODUCTOS });
+  } catch (err) {
+    // Por si se crea un producto en esta categoría justo al mismo tiempo
+    if (err.code === '23503') {
+      return res.status(409).json({ ok: false, mensaje: MENSAJE_CON_PRODUCTOS });
+    }
+    next(err);
   }
 }
