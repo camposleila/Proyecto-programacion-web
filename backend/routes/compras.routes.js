@@ -279,14 +279,14 @@ router.post('/', permitirRoles('Administrador', 'Gerente'), async (req, res) => 
         const idsInsumos = detallesNormalizados.map((d) => d.id_insumo);
         const insumosRes = await client.query(
             `SELECT i.id_insumo,
-                    i.costo_promedio,
-                    COALESCE(SUM(inv.existencia), 0) AS existencia_global
-             FROM insumo i
-             LEFT JOIN inventario_sucursal inv ON inv.id_insumo = i.id_insumo
-             WHERE i.id_insumo = ANY($1::int[]) AND i.activo = TRUE
-             GROUP BY i.id_insumo, i.costo_promedio
-             FOR UPDATE OF i`,
-            [idsInsumos]
+                i.costo_promedio,
+                (SELECT COALESCE(SUM(inv.existencia), 0)
+                FROM inventario_sucursal inv
+              WHERE inv.id_insumo = i.id_insumo) AS existencia_global
+              FROM insumo i
+              WHERE i.id_insumo = ANY($1::int[]) AND i.activo = TRUE
+              FOR UPDATE OF i`,
+              [idsInsumos]
         );
 
         if (insumosRes.rowCount !== detallesNormalizados.length) {
