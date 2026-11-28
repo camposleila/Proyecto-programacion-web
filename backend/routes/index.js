@@ -19,6 +19,7 @@ import tramosRentaRoutes from './tramos-renta.routes.js';
 import clientesRoutes from './clientes.routes.js';
 import ventasRoutes from './ventas.routes.js';
 import trasladosRoutes from './traslados.routes.js';
+import unidadesMedidaRoutes from './unidades-medida.routes.js';
 
 
 const router = Router();
@@ -51,5 +52,6 @@ router.use('/tramos-renta', tramosRentaRoutes);
 router.use('/clientes', clientesRoutes);
 router.use('/ventas', ventasRoutes);
 router.use('/traslados', trasladosRoutes);
+router.use('/unidades-medida', unidadesMedidaRoutes);
 
 export default router;
