@@ -2,6 +2,7 @@ import { query, withTransaction } from '../config/db.js';
 
 const TIPOS_DOCUMENTO = new Set(['FACTURA', 'CCF']);
 const METODOS_PAGO = new Set(['EFECTIVO', 'TARJETA', 'BITCOIN', 'CHIVO']);
+const ROLES_CON_DESCUENTO = new Set(['Administrador', 'Gerente']);
 
 const esIdValido = (valor) => Number.isInteger(Number(valor)) && Number(valor) > 0;
 const esEnteroPositivo = (valor) => Number.isInteger(Number(valor)) && Number(valor) > 0;
@@ -117,6 +118,22 @@ export async function crearVenta(req, res, next) {
     const items = req.body.items;
     const pagos = req.body.pagos;
 
+    // Solo Administrador y Gerente pueden aplicar descuentos
+    if (descuento > 0 && !ROLES_CON_DESCUENTO.has(req.usuario?.rol)) {
+      return res.status(403).json({
+        ok: false,
+        mensaje: 'Solo un Administrador o Gerente puede aplicar descuentos'
+      });
+    }
+
+    // Nota para cocina (opcional)
+    const notaEntrada = req.body.nota;
+    if (notaEntrada !== undefined && notaEntrada !== null &&
+        (typeof notaEntrada !== 'string' || notaEntrada.trim().length > 250)) {
+      return res.status(400).json({ ok: false, mensaje: 'nota debe ser un texto de máximo 250 caracteres' });
+    }
+    const nota = typeof notaEntrada === 'string' && notaEntrada.trim() ? notaEntrada.trim() : null;
+
     if (!esIdValido(idUsuario)) {
       return res.status(400).json({
         ok: false,
@@ -132,9 +149,9 @@ export async function crearVenta(req, res, next) {
     }
 
     const ventaCreada = await withTransaction(async (client) => {
-      // 1. Verificar turno abierto en la sucursal
+      // 1. Verificar turno abierto en la sucursal y que sea del usuario que vende
       const turnoRes = await client.query(
-        `SELECT id_turno, id_caja, estado
+        `SELECT id_turno, id_caja, id_usuario, estado
          FROM turno_caja
          WHERE id_turno = $1
          FOR UPDATE`,
@@ -148,6 +165,9 @@ export async function crearVenta(req, res, next) {
       const turno = turnoRes.rows[0];
       if (turno.estado !== 'ABIERTO') {
         throw crearErrorNegocio(400, 'El turno de caja no está ABIERTO');
+      }
+      if (Number(turno.id_usuario) !== idUsuario) {
+        throw crearErrorNegocio(409, 'El turno de caja no pertenece a tu usuario');
       }
 
       const cajaRes = await client.query(
@@ -302,10 +322,11 @@ export async function crearVenta(req, res, next) {
         pagos.reduce((acc, p) => acc + redondear2(p.monto), 0)
       );
 
-      if (totalPagos < total) {
+      // La suma debe ser exacta: el vuelto del efectivo lo calcula la pantalla y no entra a la caja
+      if (totalPagos !== total) {
         throw crearErrorNegocio(
           400,
-          `El monto pagado (${totalPagos.toFixed(2)}) es menor al total de la venta (${total.toFixed(2)})`
+          `La suma de los pagos (${totalPagos.toFixed(2)}) no coincide con el total de la venta (${total.toFixed(2)})`
         );
       }
 
@@ -350,9 +371,9 @@ export async function crearVenta(req, res, next) {
         `INSERT INTO venta (
            id_sucursal, id_turno, id_usuario, id_cliente,
            tipo_documento, serie, numero_documento,
-           descuento, subtotal, iva, total, estado
+           descuento, subtotal, iva, total, nota, estado
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'EMITIDA')
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'EMITIDA')
          RETURNING *`,
         [
           idSucursal,
@@ -365,7 +386,8 @@ export async function crearVenta(req, res, next) {
           descuento,
           subtotal,
           iva,
-          total
+          total,
+          nota
         ]
       );
 
@@ -626,6 +648,12 @@ export async function anularVenta(req, res, next) {
       }
 
       const venta = ventaRes.rows[0];
+
+      // El Gerente solo anula ventas de su sucursal; una venta ajena se trata como inexistente
+      if (req.usuario?.rol === 'Gerente' && Number(venta.id_sucursal) !== Number(req.usuario.id_sucursal)) {
+        throw crearErrorNegocio(404, 'Venta no encontrada');
+      }
+
       if (venta.estado === 'ANULADA') {
         throw crearErrorNegocio(409, 'La venta ya se encuentra anulada');
       }

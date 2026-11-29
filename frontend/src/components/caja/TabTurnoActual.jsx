@@ -325,24 +325,44 @@ export default function TabTurnoActual({
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-marino/80">
-                  Caja
-                </label>
-                <select
-                  value={idCaja}
-                  onChange={(e) => setIdCaja(e.target.value)}
-                  className="w-full rounded-xl bg-marino px-4 py-3 text-sm font-bold text-crema focus:outline-none"
-                  required
-                >
-                  {cajasFiltradas.length === 0 && (
-                    <option value="">Sin cajas disponibles</option>
-                  )}
-                  {cajasFiltradas.map((c) => (
-                    <option key={c.id_caja} value={c.id_caja}>
-                      {c.nombre}
-                    </option>
-                  ))}
-                </select>
+                {cajasFiltradas.length > 1 ? (
+                  <>
+                    <label htmlFor="apertura-caja" className="mb-1.5 block text-xs font-medium text-marino/80">
+                      Caja
+                    </label>
+                    <select
+                      id="apertura-caja"
+                      value={idCaja}
+                      onChange={(e) => setIdCaja(e.target.value)}
+                      className="w-full rounded-xl bg-marino px-4 py-3 text-sm font-bold text-crema focus:outline-none"
+                      required
+                    >
+                      {cajasFiltradas.map((c) => (
+                        <option key={c.id_caja} value={c.id_caja}>
+                          {c.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                ) : (
+                  // Con una sola caja no hay nada que elegir: se asigna automáticamente
+                  <>
+                    <span className="mb-1.5 block text-xs font-medium text-marino/80">Caja</span>
+                    {cajasFiltradas.length === 1 ? (
+                      <div
+                        role="status"
+                        className="flex w-full items-center justify-between gap-3 rounded-xl border border-marino/20 bg-white/70 px-4 py-3 text-sm"
+                      >
+                        <span className="shrink-0 whitespace-nowrap font-bold text-marino">{cajasFiltradas[0].nombre}</span>
+                        <span className="min-w-0 text-right text-xs text-marino/65">Asignada automáticamente · única caja de la sucursal</span>
+                      </div>
+                    ) : (
+                      <div role="alert" className="rounded-xl bg-rosa/40 px-4 py-3 text-sm font-medium text-marino">
+                        Esta sucursal no tiene cajas disponibles.
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

@@ -1,12 +1,12 @@
 /* =====================================================================
-   Datos semilla de Orígenes SV (PostgreSQL)
+   Datos semilla de Tarantines (PostgreSQL)
    ===================================================================== */
 INSERT INTO rol (nombre) VALUES
  ('Administrador'), ('Gerente'), ('Cajero'), ('Barista-Cocinero');
 
 INSERT INTO sucursal (nombre, direccion) VALUES
- ('Orígenes Centro', 'San Salvador'),
- ('Orígenes Escalón', 'San Salvador');
+ ('Tarantines Centro', 'San Salvador'),
+ ('Tarantines Escalón', 'San Salvador');
 
 INSERT INTO unidad_medida (nombre, abreviatura) VALUES
  ('Gramo', 'g'), ('Mililitro', 'ml'), ('Unidad', 'und');

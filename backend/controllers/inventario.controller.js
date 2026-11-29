@@ -198,15 +198,28 @@ export async function registrarMovimiento(req, res, next) {
     const idInsumoNum = Number(id_insumo);
     const idUsuario = req.usuario?.id_usuario ?? req.user?.id_usuario ?? null;
 
+    // El Gerente solo puede ajustar el inventario de su sucursal
+    if (req.usuario?.rol === 'Gerente' && Number(req.usuario.id_sucursal) !== idSucursalNum) {
+      return res.status(403).json({ ok: false, mensaje: 'Solo puedes ajustar el inventario de tu sucursal' });
+    }
+
     const creado = await withTransaction(async (client) => {
+      // inventario_sucursal es el stock que revisan las ventas: se actualiza junto con el movimiento
+      await client.query(
+        `INSERT INTO inventario_sucursal (id_sucursal, id_insumo, existencia)
+         VALUES ($1, $2, 0)
+         ON CONFLICT (id_sucursal, id_insumo) DO NOTHING`,
+        [idSucursalNum, idInsumoNum]
+      );
       const resStock = await client.query(
-        `SELECT COALESCE(SUM(cantidad), 0)::numeric(14,3) AS stock_actual
-         FROM movimiento_inventario
-         WHERE id_sucursal = $1 AND id_insumo = $2`,
+        `SELECT existencia
+         FROM inventario_sucursal
+         WHERE id_sucursal = $1 AND id_insumo = $2
+         FOR UPDATE`,
         [idSucursalNum, idInsumoNum]
       );
 
-      const stockActual = Number(resStock.rows[0].stock_actual);
+      const stockActual = Number(resStock.rows[0].existencia);
       const stockResultante = Number((stockActual + Number(cantidad)).toFixed(3));
 
       if (stockResultante < 0) {
@@ -214,6 +227,12 @@ export async function registrarMovimiento(req, res, next) {
         errNegativo.statusCode = 400;
         throw errNegativo;
       }
+
+      await client.query(
+        `UPDATE inventario_sucursal SET existencia = $1
+         WHERE id_sucursal = $2 AND id_insumo = $3`,
+        [stockResultante, idSucursalNum, idInsumoNum]
+      );
 
       const resInsert = await client.query(
         `INSERT INTO movimiento_inventario

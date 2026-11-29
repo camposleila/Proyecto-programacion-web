@@ -1,5 +1,5 @@
 /* =====================================================================
-   Restaurante Orígenes SV - ERP y POS
+   Restaurante Tarantines - ERP y POS
    Esquema de base de datos para PostgreSQL
    Lo ejecuta `npm run db:setup` (no hace falta correrlo a mano).
    Convención: tablas y columnas en minúsculas y snake_case.
@@ -260,6 +260,7 @@ CREATE TABLE venta (
     numero_documento  INT NOT NULL,
     fecha             TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     descuento         NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (descuento >= 0),
+    nota              VARCHAR(250),                     -- nota para cocina (opcional)
     subtotal          NUMERIC(12,2) NOT NULL,
     iva               NUMERIC(12,2) NOT NULL,
     total             NUMERIC(12,2) NOT NULL,

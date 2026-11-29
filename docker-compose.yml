@@ -1,4 +1,4 @@
-# PostgreSQL para el proyecto Orígenes SV.
+# PostgreSQL para el proyecto Tarantines.
 # Uso: docker compose up -d      (desde la raíz del proyecto)
 services:
   db:
