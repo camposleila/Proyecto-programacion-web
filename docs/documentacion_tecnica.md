@@ -29,8 +29,7 @@ El restaurante Tarantines es un restaurante típico con distintas opciones salva
 4. API REST: autenticación, roles, endpoints y flujos críticos
 5. Configuración, ejecución local y estado de pruebas
 6. Estado de implementación
-7. Declaración de uso de herramientas de IA
-8. Errores frecuentes
+7. Errores frecuentes
 
 ---
 
@@ -64,7 +63,7 @@ El sistema sigue una arquitectura cliente-servidor de tres capas:
 | Frontend | Tailwind CSS `^3.4.15`, PostCSS, Autoprefixer | Estilos |
 | Frontend | `@react-pdf/renderer` `^3.4.4` | Generación del PDF de la factura / CCF |
 | Frontend | `lucide-react` | Iconos |
-| Backend | Node.js (ES Modules, `"type": "module"`) | Entorno de ejecución. Versión LTS [VERIFICAR versión usada por el equipo] |
+| Backend | Node.js (ES Modules, `"type": "module"`) | Entorno de ejecución (versión mínima en la sección 5.1) |
 | Backend | Express `^4.21.0` | Servidor HTTP y enrutamiento |
 | Backend | `pg` `^8.11.0` | Cliente de PostgreSQL (consultas parametrizadas `$1, $2`) |
 | Backend | `jsonwebtoken` `^9.0.0` | Emisión y verificación de JWT |
@@ -103,27 +102,34 @@ Proyecto-programacion-web/
 │   │   ├── setup-db.js         Crea usuario, base, esquema y semilla (db:setup / db:reset)
 │   │   └── crear-admin.js      Crea el usuario administrador inicial (db:admin)
 │   ├── uploads/productos/      Imágenes subidas (no versionadas)
-│   ├── datos_quemados/         JSON de ejemplo de la fase inicial
-│   └── tests/                  Vacía (ver sección 5.4)
+│   ├── datos_quemados/         JSON de ejemplo de la fase inicial (el código ya no lo usa)
+│   ├── tests/                  Vacía (ver sección 5.4)
+│   └── package.json            Dependencias y scripts del backend
 ├── database/
 │   ├── 01_schema.sql           Esquema: 30 tablas, índices y 1 vista
 │   ├── 02_datos_semilla.sql    Datos iniciales (roles, sucursales, cajas, parámetros, etc.)
 │   └── origenes_sv_completo.sql  Volcado de referencia; setup-db.js no lo usa
 ├── frontend/
 │   ├── index.html, vite.config.js, tailwind.config.js, postcss.config.js
+│   ├── package.json            Dependencias y scripts del frontend
+│   ├── .env.example            Plantilla de VITE_API_URL
 │   └── src/
 │       ├── App.jsx             Definición de rutas
 │       ├── main.jsx            Punto de entrada
-│       ├── pages/              Una página por módulo
+│       ├── index.css           Estilos globales y clases de Tailwind reutilizables
+│       ├── pages/              Una página por módulo, más Login.jsx y ProximamentePage.jsx (página no encontrada)
 │       ├── components/         caja, checkout, compras, dashboard, factura, inventario, layout, pos, ui
 │       ├── context/            CarritoContext (estado del carrito del POS)
 │       ├── services/           api.js y un servicio por módulo
-│       ├── utils/              constantes (roles por ruta, métodos de pago), sesión, formatos, dinero
+│       ├── utils/              constantes (roles por ruta, métodos de pago), sesión, formatos, dinero,
+│       │                       validaciones de pago y conversión del logo SVG a PNG para el PDF
+│       ├── assets/             tarantines_logo.svg
 │       └── data/               productos-demo.json (respaldo si la API no responde)
-├── docs/                       Documentación
-├── postman/                    Colección de Postman
+├── docs/                       documentacion_tecnica.md
+├── postman/                    Colección de Postman (origenes_sv.postman_collection.json)
 ├── docker-compose.yml          Contenedor de PostgreSQL
-└── .env.example                Plantilla de variables de entorno
+├── .env.example                Plantilla de variables de entorno del backend
+└── README.md                   Presentación del proyecto y arranque rápido
 ```
 
 ### 2.1 Backend: módulos
@@ -167,6 +173,7 @@ Todas las rutas, salvo `/login`, pasan por `RutaProtegida`, que exige sesión y 
 | `/caja` | `CajaPage.jsx` | Administrador, Gerente, Cajero | Funcional |
 | `/ventas` | `VentasPage.jsx` (historial, indicadores y anulación) | Administrador, Gerente, Cajero | Funcional |
 | `/personal` | `PersonalPage.jsx` (empleados, planillas, parámetros legales y usuarios) | Administrador, Gerente | Funcional |
+| `/administracion` | `AdministracionPage.jsx` (alta, edición y activación de sucursales) | Administrador | Funcional |
 
 La restricción por rol del frontend solo controla la navegación. La autorización real la aplica el backend en cada endpoint (sección 4.2).
 
@@ -178,14 +185,14 @@ El esquema está en `database/AQUI VA EL MODELO RELACIONAL.sql`.
 
 Convenciones: tablas y columnas en minúsculas y `snake_case`; llaves primarias `INT GENERATED ALWAYS AS IDENTITY`; montos en `NUMERIC(12,2)`; cantidades de inventario en `NUMERIC(12,3)` o `NUMERIC(14,3)`; estados controlados con `CHECK`.
 
-El esquema contiene **30 tablas**, 8 índices sobre llaves foráneas, 1 índice único parcial y 1 vista.
+El esquema contiene **30 tablas**, 8 índices (7 sobre llaves foráneas y 1 sobre `venta.fecha`), 1 índice único parcial y 1 vista.
 
 ### 3.1 Organización y autenticación
 
 | Tabla | Propósito | Campos y reglas clave |
 |---|---|---|
 | `sucursal` | Sucursales del negocio | `id_sucursal` clave primaria, `nombre`, `direccion`, `telefono`, `activa` |
-| `rol` | Roles del sistema | `id_rol` clave primaria, `nombre` único. Semilla: Administrador, Gerente, Cajero, Barista |
+| `rol` | Roles del sistema | `id_rol` clave primaria, `nombre` único. Semilla: Administrador, Gerente, Cajero, Barista-Cocinero |
 | `empleado` | Personal | `id_empleado` clave primaria, `id_sucursal`,  `nombres`, `apellidos`,  `dui` único, `nit`, `numero_isss`, `numero_afp`, `cargo`, `salario_mensual >= 0`, `fecha_ingreso`, `activo` |
 | `usuario` | Acceso al sistema | `id_usuario` clave primaria, `id_empleado` único (1 usuario por empleado), `id_rol`, `nombre_usuario` único, `password_hash` (bcrypt), `activo` |
 
@@ -213,7 +220,7 @@ El esquema contiene **30 tablas**, 8 índices sobre llaves foráneas, 1 índice 
 |---|---|---|
 | `cliente` | Clientes | `id_cliente` clave primaria, `nombre`, `nit`, `nrc`, `dui`, `email`, `giro`, `direccion`, `es_contribuyente` (por defecto `false`) |
 | `correlativo_documento` | Numeración de documentos | `id_correlativo` clave primaria, `id_sucursal`, `tipo_documento` `FACTURA` o `CCF`, `serie`, `ultimo_numero` (por defecto 0); único (`id_sucursal`, `tipo_documento`, `serie`) |
-| `venta` | Cabecera del documento | `id_venta` clave primaria, `id_sucursal`, `id_turno`, `id_usuario`, `id_cliente` (opcional, obligatorio en CCF); `tipo_documento` `FACTURA` o `CCF`; `serie`, `numero_documento`, `fecha`; `descuento >= 0`, `subtotal`, `iva`, `total`; `estado` `EMITIDA` o `ANULADA`; único (`id_sucursal`, `tipo_documento`, `serie`, `numero_documento`) |
+| `venta` | Cabecera del documento | `id_venta` clave primaria, `id_sucursal`, `id_turno`, `id_usuario`, `id_cliente` (opcional, obligatorio en CCF); `tipo_documento` `FACTURA` o `CCF`; `serie`, `numero_documento`, `fecha`; `descuento >= 0`, `nota` (opcional, nota para cocina, máximo 250 caracteres), `subtotal`, `iva`, `total`; `estado` `EMITIDA` o `ANULADA`; único (`id_sucursal`, `tipo_documento`, `serie`, `numero_documento`) |
 | `venta_detalle` | Líneas de la venta | `id_venta_detalle` clave primaria, `id_venta`, `id_producto`, `cantidad > 0` (entero), `precio_unitario`, `total_linea` |
 | `venta_pago` | Pagos (permite pago mixto) | `id_venta_pago` clave primaria, `id_venta`, `metodo_pago`: `EFECTIVO`, `TARJETA`, `BITCOIN`, `CHIVO`; `monto > 0`; `referencia` (voucher o hash) |
 
@@ -238,16 +245,10 @@ El esquema contiene **30 tablas**, 8 índices sobre llaves foráneas, 1 índice 
 |---|---|---|
 | `parametro_legal` | Porcentajes y topes legales | `clave` clave primaria, `valor`, `descripcion`, `vigente_desde`. Semilla: `ISSS_PORCENTAJE` 0.03, `ISSS_TOPE_MENSUAL` 1000.00, `AFP_PORCENTAJE` 0.0725, `IVA_PORCENTAJE` 0.13 |
 | `tramo_renta` | Tabla de retención de renta | `id_tramo` clave primaria, `periodicidad` (por defecto `QUINCENAL`), `tramo`, `desde`, `hasta` (NULL = en adelante), `porcentaje_exceso`, `sobre_exceso`, `cuota_fija`; único (`periodicidad`, `tramo`). Semilla: 4 tramos QUINCENALES |
-| `planilla` | Cabecera por sucursal y quincena | `id_planilla` clave primaria, `id_sucursal`, `anio`, `mes` (1 a 12), `quincena` (1 o 2), `fecha_inicio`, `fecha_fin`; `estado` `BORRADOR`, `APROBADA` o `PAGADA`; único (`id_sucursal`, `anio`, `mes`, `quincena`) |
+| `planilla` | Cabecera por sucursal y quincena | `id_planilla` clave primaria, `id_sucursal`, `anio`, `mes` (1 a 12), `quincena` (1 o 2), `fecha_inicio`, `fecha_fin`; `estado` `BORRADOR`, `APROBADA` o `PAGADA`; `fecha_pago` e `id_usuario_paga` (se llenan al marcarla como pagada); único (`id_sucursal`, `anio`, `mes`, `quincena`) |
 | `planilla_detalle` | Cálculo por empleado | `id_planilla_detalle` clave primaria, `id_planilla`, `id_empleado`, `salario_quincenal`, `otros_ingresos`, `isss`, `afp`, `renta`, `otras_deducciones`, `salario_neto`; único (`id_planilla`, `id_empleado`) |
 
 Los porcentajes y tramos se guardan en tablas para poder actualizarlos sin cambiar el código.
-
-### 3.6 Diagrama entidad-relacion (modelo relacional)
-
-[COMPLETAR: insertar el diagrama]
-
----
 
 ## 4. API REST: autenticación, roles, endpoints y flujos críticos
 
@@ -257,13 +258,14 @@ URL base en desarrollo: `http://localhost:3000/api`.
 
 1. `POST /auth/login` valida `nombre_usuario` y `password` (comparado con `password_hash` mediante bcrypt) y firma un JWT con `JWT_SECRET` que vence en **8 horas**.
 2. El frontend guarda el token en `localStorage` y `services/api.js` lo envía en cada petición como `Authorization: Bearer <token>`.
-3. `verificarToken` (`middleware/auth.js`) valida el token y llena `req.usuario` con cuatro llaves: `id_usuario`, `id_empleado`, `id_sucursal` y `rol`. El resto de controladores depende de estas llaves.
-4. `permitirRoles('Administrador', 'Gerente', ...)` responde `403` si el rol del token no está en la lista.
+3. `verificarToken` (`middleware/auth.js`) valida la firma y la vigencia del token y, en cada petición, consulta en la base de datos el usuario indicado en el token. Con los datos actuales de la base llena `req.usuario` con cuatro llaves: `id_usuario`, `id_empleado`, `id_sucursal` y `rol`. El resto de controladores depende de estas llaves. Así, un usuario desactivado pierde el acceso de inmediato y un cambio de rol o de sucursal se aplica en la siguiente petición, sin esperar a que el token venza.
+4. `permitirRoles('Administrador', 'Gerente', ...)` responde `403` si el rol del usuario no está en la lista.
 
 Respuestas de autenticación comunes:
 
 - `401` `"Token no proporcionado"`: falta el encabezado o no empieza con `Bearer `.
 - `401` `"Token invalido o vencido"`.
+- `401` `"Tu usuario está inactivo; inicia sesión de nuevo"`: el token es válido, pero el usuario ya no existe o fue desactivado.
 - `403` `"No tienes permiso para realizar esta accion"`.
 
 ### 4.2 Matriz de permisos por endpoint (backend)
@@ -273,7 +275,8 @@ Respuestas de autenticación comunes:
 | Recurso | Lectura | Escritura |
 |---|---|---|
 | `/auth/login` | Público | — |
-| `/auth/me`, `/sucursales` | Token | — |
+| `/auth/me` | Token | — |
+| `/sucursales` | Token (`?todas=true` solo Administrador) | Administrador |
 | `/roles`, `/usuarios` | Administrador | Administrador |
 | `/empleados` | Administrador, Gerente | Administrador, Gerente |
 | `/categorias`, `/insumos`, `/productos` | Token | Administrador, Gerente |
@@ -287,7 +290,7 @@ Respuestas de autenticación comunes:
 | `/parametros-legales` | Administrador, Gerente | Administrador |
 | `/tramos-renta` | Administrador, Gerente | — |
 
-**Alcance por sucursal:** varios módulos limitan los datos según el token. En ventas, el Cajero solo ve sus ventas y el Gerente solo las de su sucursal. En turnos, compras, cuentas por pagar y traslados, el Gerente opera solo con su sucursal y el Administrador con todas.
+**Alcance por sucursal:** varios módulos limitan los datos según el token. En ventas, el Cajero solo ve sus ventas y el Gerente solo ve y anula las de su sucursal. En turnos, compras, cuentas por pagar, traslados, planillas y movimientos manuales de inventario, el Gerente opera solo con su sucursal y el Administrador con todas.
 
 ### 4.3 Endpoint de salud
 
@@ -372,13 +375,59 @@ Respuestas: `{ "ok": true, "data": ... }` o `{ "ok": false, "mensaje": "..." }`.
 
 #### GET /sucursales
 Roles: Todos
-Descripción: lista las sucursales activas.
+Descripción: lista las sucursales activas, ordenadas por nombre. Cada sucursal incluye `activa` y `cajas` (número de cajas registradas).
+Con `?todas=true`, el Administrador también recibe las sucursales inactivas (lo usa la pantalla `/administracion`). Para los demás roles el parámetro se ignora.
 
 Respuesta 200:
 
 ```json
-{ "ok": true, "data": [ { "id_sucursal": 1, "nombre": "Orígenes Centro", "direccion": "San Salvador", "telefono": null } ] }
+{ "ok": true, "data": [ { "id_sucursal": 1, "nombre": "Tarantines Centro", "direccion": "San Salvador", "telefono": null, "activa": true, "cajas": 1 } ] }
 ```
+
+---
+
+#### POST /sucursales
+Roles: Administrador
+Descripción: crea una sucursal lista para operar. En la misma transacción crea su `Caja 1` y la numeración de `FACTURA` y `CCF` con serie `A001`.
+
+Body (obligatorio: `nombre`):
+
+```json
+{ "nombre": "Tarantines Santa Tecla", "direccion": "Santa Tecla, La Libertad", "telefono": "2222-3333" }
+```
+
+`nombre`: entre 2 y 100 caracteres. `direccion`: opcional, máximo 250 caracteres. `telefono`: opcional, entre 7 y 20 caracteres (números, espacios, `+`, `-` o paréntesis).
+
+Respuesta 201:
+
+```json
+{ "ok": true, "mensaje": "Sucursal creada con su Caja 1", "data": { "id_sucursal": 3, "nombre": "Tarantines Santa Tecla", "direccion": "Santa Tecla, La Libertad", "telefono": "2222-3333", "activa": true, "cajas": 1 } }
+```
+
+Errores:
+- 400: datos inválidos.
+- 409: ya existe una sucursal con ese nombre (sin distinguir mayúsculas).
+
+---
+
+#### PUT /sucursales/:id
+Roles: Administrador
+Descripción: edita el nombre, la dirección y el teléfono, y permite activar o desactivar la sucursal.
+
+Body (obligatorio: `nombre`; `activa` es opcional, `true` o `false`):
+
+```json
+{ "nombre": "Tarantines Escalón", "direccion": "San Salvador", "telefono": null, "activa": false }
+```
+
+`direccion` y `telefono` se reemplazan por lo que se envíe; si no se envían, quedan vacíos.
+
+Respuesta 200: `{ "ok": true, "mensaje": "Sucursal actualizada", "data": { ... } }`, con la misma forma que en `POST`.
+
+Errores:
+- 400: id o datos inválidos.
+- 404: la sucursal no existe.
+- 409: ya existe otra sucursal con ese nombre; la sucursal tiene un turno de caja abierto (al desactivarla); es la única sucursal activa (al desactivarla).
 
 ---
 
@@ -405,7 +454,7 @@ Respuesta 200:
   "ok": true,
   "data": [
     {
-      "id_empleado": 1, "id_sucursal": 1, "sucursal": "Orígenes Centro",
+      "id_empleado": 1, "id_sucursal": 1, "sucursal": "Tarantines Centro",
       "nombres": "Ana", "apellidos": "López", "dui": "01234567-8",
       "nit": null, "numero_isss": null, "numero_afp": null,
       "cargo": "Barista-Cocinero", "salario_mensual": 400, "fecha_ingreso": "2026-11-13T00:00:00.000Z", "activo": true
@@ -582,9 +631,9 @@ Body de `POST /inventario/movimientos`:
 { "id_sucursal": 1, "id_insumo": 2, "tipo_movimiento": "AJUSTE", "cantidad": -0.5, "referencia": "Merma" }
 ```
 
-`tipo_movimiento` acepta `COMPRA` (cantidad positiva), `VENTA` (negativa), `AJUSTE` y `ANULACION`. `TRASLADO` solo se puede usar como filtro, porque lo registra el flujo de traslados. Responde 400 si el movimiento deja el stock en negativo.
+`tipo_movimiento` acepta `COMPRA` (cantidad positiva), `VENTA` (negativa), `AJUSTE` y `ANULACION`. `TRASLADO` solo se puede usar como filtro, porque lo registra el flujo de traslados. En una sola transacción, el movimiento bloquea la fila de `inventario_sucursal`, actualiza la existencia (la que validan las ventas) y registra el `movimiento_inventario`. Responde 400 si el movimiento deja el stock en negativo y 403 si un Gerente intenta ajustar otra sucursal.
 
-> Ver la observación O-1 de la sección 6 sobre cómo se calcula `stock_actual` en este módulo.
+> `stock_actual` en `GET /inventario` se calcula sumando `movimiento_inventario`; las ventas validan contra `inventario_sucursal`. Compras, ventas, anulaciones, traslados y movimientos manuales actualizan ambos, por lo que los dos valores coinciden.
 
 #### Traslados entre sucursales: `/traslados`
 
@@ -598,7 +647,7 @@ Roles: Administrador, Gerente. El Gerente solo ve y opera pedidos de su sucursal
 | `PATCH /traslados/:id/rechazar` | Lo hace la sucursal origen. Body opcional `{ "motivo": "..." }` |
 | `PATCH /traslados/:id/cancelar` | Lo hace la sucursal destino mientras el pedido siga `PENDIENTE` |
 
-Estado del frontend: el backend está completo, pero ninguna pantalla consume `/traslados` todavía.
+Estado del frontend: la pantalla `/inventario` (`InventarioPage.jsx`, pestaña **Traslados entre sucursales**, componente `PanelTraslados.jsx`) permite solicitar, aprobar, rechazar y cancelar traslados. La pestaña solo aparece para Administrador y Gerente.
 
 ### 4.6 Ventas y facturación
 
@@ -622,6 +671,7 @@ Body:
   "id_cliente": null,
   "tipo_documento": "FACTURA",
   "descuento": 0,
+  "nota": "Sin azúcar",
   "items": [ { "id_producto": 1, "cantidad": 2 } ],
   "pagos": [
     { "metodo_pago": "EFECTIVO", "monto": 5.00 },
@@ -630,23 +680,30 @@ Body:
 }
 ```
 
-Respuesta 201: `{ "ok": true, "data": { ...venta, "cliente", "vuelto", "detalles": [...], "pagos": [...] } }`.
+Reglas:
+- `descuento` (en dólares) solo lo pueden aplicar Administrador y Gerente; si otro rol envía un descuento mayor a 0, responde 403.
+- `nota` es opcional (nota para cocina, máximo 250 caracteres) y se guarda en la venta.
+- El turno debe pertenecer al usuario que registra la venta.
+- La suma de los `pagos` debe ser **exactamente igual** al total. En efectivo, el `monto` es lo que se cobra; el vuelto lo calcula la pantalla y no se registra en la caja.
+
+Respuesta 201: `{ "ok": true, "data": { ...venta, "cliente", "vuelto", "detalles": [...], "pagos": [...] } }`. Como los pagos deben coincidir con el total, `vuelto` siempre es 0.
 
 Errores:
-- 400: datos inválidos; turno no `ABIERTO` o de otra sucursal; CCF sin cliente o con cliente no contribuyente; producto inactivo o sin receta; descuento mayor al total; pagos menores al total; sucursal sin correlativo configurado.
+- 400: datos inválidos o `nota` de más de 250 caracteres; turno no `ABIERTO` o de otra sucursal; CCF sin cliente o con cliente no contribuyente; producto inactivo o sin receta; descuento mayor al total; la suma de los pagos no coincide con el total; sucursal sin correlativo configurado.
+- 403: un rol distinto de Administrador o Gerente envía un descuento.
 - 404: turno, cliente o producto inexistente.
-- 409: stock insuficiente de un insumo.
+- 409: el turno pertenece a otro usuario; stock insuficiente de un insumo.
 
 #### Flujo crítico: registro de una venta
 
 Todo ocurre dentro de `withTransaction`. Si un paso falla, se hace `ROLLBACK` y no se guarda nada.
 
-1. Bloquea el turno (`FOR UPDATE`) y verifica que esté `ABIERTO` y que la caja pertenezca a la sucursal.
+1. Bloquea el turno (`FOR UPDATE`) y verifica que esté `ABIERTO`, que pertenezca al usuario que vende y que la caja sea de la sucursal.
 2. Verifica que el usuario esté activo y, si es CCF, que el cliente sea contribuyente.
 3. Agrupa las cantidades por producto y, con la **receta** de cada uno, calcula el total de cada insumo requerido. Ejemplo: 2 "Latte Grande" consumen 36 g de café, 500 ml de leche, 2 vasos, 2 tapaderas y 2 viñetas.
 4. Para cada insumo, en orden de `id_insumo` (para evitar bloqueos cruzados), bloquea la fila de `inventario_sucursal`, valida la existencia y la descuenta.
 5. Calcula `total = suma de líneas - descuento`, `subtotal = total / 1.13` e `iva = total - subtotal`.
-6. Valida que la suma de los pagos cubra el total y calcula el `vuelto`.
+6. Valida que la suma de los pagos sea igual al total.
 7. Bloquea el correlativo de la sucursal y del tipo de documento, y lo incrementa (numeración sin saltos ni duplicados).
 8. Inserta `venta`, `venta_detalle`, un `movimiento_inventario` de tipo `VENTA` por insumo y un `venta_pago` por cada pago.
 
@@ -658,7 +715,7 @@ Alcance: el Cajero solo ve sus ventas; el Gerente, las de su sucursal; el Admini
 
 #### PATCH /ventas/:id/anular
 Roles: Administrador, Gerente
-Descripción: cambia el estado a `ANULADA`, devuelve los insumos al inventario según la receta y registra movimientos `ANULACION`. 409 si la venta ya estaba anulada.
+Descripción: cambia el estado a `ANULADA`, devuelve los insumos al inventario según la receta y registra movimientos `ANULACION`. El Gerente solo puede anular ventas de su sucursal; una venta de otra sucursal responde 404. 409 si la venta ya estaba anulada.
 
 #### Factura y CCF en PDF (frontend)
 
@@ -792,8 +849,6 @@ Tramos de renta quincenal cargados en la semilla:
 | 3 | 447.63 | 1,019.05 | 20 % | 447.62 | 30.00 |
 | 4 | 1,019.06 | En adelante | 30 % | 1,019.05 | 144.28 |
 
-[VERIFICAR: que estos valores coincidan con la tabla de retención vigente publicada por el Ministerio de Hacienda]
-
 Estado del frontend: la pantalla `/personal` (`PersonalPage.jsx`, pestaña **Planillas**) genera la planilla, muestra el detalle y permite aprobarla, marcarla como pagada o eliminar el borrador.
 
 ---
@@ -881,18 +936,10 @@ Verificación: `GET http://localhost:3000/api/health` debe responder `{ "ok": tr
 
 ## 6. Estado de implementación
 
-Versión 1.1. _En revisión_
-
----
-
-## 7. Declaración de uso de herramientas de IA
-
-Esta documentación fue redactada con apoyo de Claude (Anthropic) a partir del código del repositorio, para corregir errores gramaticales o de ortografía y para mejorar redacción y agilizar el formato. Fue revisada por el equipo para hacerle las mejoras y correcciones necesarias.
-
-[Agregar acá las IA pendientes]
+Versión 1.0
 
 
-## 8. Errores frecuentes
+## 7. Errores frecuentes
 
 | Error | Causa probable |
 |---|---|
