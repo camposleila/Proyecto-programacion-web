@@ -1,10 +1,20 @@
-# Restaurante Orígenes SV: ERP y POS
+# Orígenes SV: ERP Y POS
 
-Proyecto de Programación Web 2026 (Caso 1). Stack: **Node.js + Express** (backend), **React** (frontend) y **PostgreSQL** (base de datos, en Docker).
+Sistema web integral diseñado para administrar la operación comercial, inventario basado en recetas, turnos de caja, compras a proveedores y planilla quincenal de **Tarantines**. Desarrollado como proyecto de **Programación Web (Caso 1)** por un equipo de 8 integrantes.
 
-## Estructura
+## Stack Tecnológico
 
-```
+* **Frontend:** React.js + Vite
+* **Backend:** Node.js + Express
+* **Base de Datos:** PostgreSQL (driver `pg` con conversión automática de `NUMERIC` a número)
+* **Autenticación y Seguridad:** JSON Web Tokens (`JWT`) + `bcryptjs`
+* **Pruebas de API:** Postman (colecciones versionadas en `/postman`)
+
+---
+
+## Arquitectura y Estructura del Proyecto
+
+```text
 Proyecto-programacion-web/
 ├── backend/
 │   ├── config/           conexión a PostgreSQL (Pool de pg) y lectura del .env
@@ -37,14 +47,5 @@ npm run dev
 
 Prueba: `http://localhost:3000/api/health`
 
-Guía completa y solución de problemas: [docs/GUIA_EQUIPO.md](docs/GUIA_EQUIPO.md)
-
-## Reglas del equipo
-
-- Una rama por módulo (`feature/ventas`, `feature/inventario`, ...) y pull request revisado por Backend 1.
-- Cada módulo tiene sus propios archivos de rutas y controladores (`ventas.routes.js`, `ventas.controller.js`).
-- Tablas y columnas en `snake_case` y minúsculas, tal como están en `database/01_schema.sql`.
-- Consultas siempre con parámetros (`$1, $2`), nunca concatenando texto.
-- Ventas, compras y planillas usan `withTransaction`.
-- Formato de respuesta: `{ ok: true, ... }` en éxito y `{ ok: false, mensaje }` en error.
-- Nunca subir el `.env` a GitHub.
+## Enlace a flujo de trabajo de trabajo 
+[Enlace](https://mirror-tech-uca.atlassian.net/?continue=https%3A%2F%2Fmirror-tech-uca.atlassian.net%2Fwelcome%2Fsoftware%3FprojectId%3D10000&atlOrigin=eyJpIjoiMzA4MGZmYmNlNDJlNDBlYmI1MzNjYWQ2OTc0YjUwMmUiLCJwIjoiamlyYS1zb2Z0d2FyZSJ9)
