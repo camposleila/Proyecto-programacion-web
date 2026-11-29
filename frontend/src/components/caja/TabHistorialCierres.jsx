@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { listarHistorialTurnos, obtenerCuadreTurno } from '../../services/turnosService';
 import { listarSucursales } from '../../services/catalogosService';
-import { moneda, r2 } from '../../utils/dinero';
+import { r2 } from '../../utils/dinero';
 import { getUsuario } from '../../utils/sesion';
 
 const ETIQUETAS_METODO = {
@@ -32,18 +32,28 @@ function formatearHora(iso) {
   }).format(new Date(iso));
 }
 
+// Mismo formato de moneda que Ventas y Personal: $1,234.56 (separador de miles y 2 decimales)
+const MONEDA = new Intl.NumberFormat('es-SV', { style: 'currency', currency: 'USD' });
+
+function moneda(valor) {
+  return MONEDA.format(r2(valor || 0));
+}
+
 function badgeDiferencia(valor) {
   const dif = r2(valor);
-  if (dif === 0) return '$ 0.00';
-  if (dif > 0) return `+$ ${dif.toFixed(2)}`;
-  return `-$ ${Math.abs(dif).toFixed(2)}`;
+  if (dif === 0) return moneda(0);
+  return `${dif > 0 ? '+' : '−'}${moneda(Math.abs(dif))}`;
 }
 
 function monedaEspacio(valor) {
   const n = r2(valor);
-  if (n < 0) return `-$ ${Math.abs(n).toFixed(2)}`;
-  return `$ ${n.toFixed(2)}`;
+  return n < 0 ? `−${moneda(Math.abs(n))}` : moneda(n);
 }
+
+// Columnas de la lista: los montos tienen ancho mínimo propio y nunca se aprietan
+const COLUMNAS_LISTA =
+  'grid grid-cols-[minmax(10rem,1fr)_minmax(6.5rem,auto)_minmax(6.5rem,auto)_minmax(7rem,auto)] items-center gap-x-4';
+const CIFRA = 'whitespace-nowrap text-right tabular-nums';
 
 export default function TabHistorialCierres({ recargarTrigger }) {
   const usuario = getUsuario();
@@ -146,9 +156,10 @@ export default function TabHistorialCierres({ recargarTrigger }) {
       {/* =================================================================
           PANTALLA 3: HISTORIAL DE CIERRES (2 COLUMNAS COMO EN FIGMA)
          ================================================================= */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+      {/* Dos columnas solo en pantallas anchas; en las demás el detalle va debajo para no apretar los montos */}
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
         {/* Columna Izquierda: Filtros + Listado de turnos */}
-        <div className="space-y-4 lg:col-span-8">
+        <div className="min-w-0 space-y-4 xl:col-span-7">
           {/* Barra de filtro por sucursal + píldoras Todos / Cuadrados / Con diferencia */}
           <div className="flex flex-wrap items-center gap-2.5">
             <select
@@ -185,13 +196,15 @@ export default function TabHistorialCierres({ recargarTrigger }) {
             ))}
           </div>
 
+          {/* Lista con desplazamiento horizontal en pantallas angostas para no apretar los montos */}
+          <div className="overflow-x-auto pb-1">
+          <div className="min-w-[34rem] space-y-2.5">
           {/* Encabezados de tabla */}
-          <div className="grid grid-cols-12 px-4 text-xs font-bold text-marino">
-            <div className="col-span-4">Turno / Fecha</div>
-            <div className="col-span-3">Caja y cajero</div>
-            <div className="col-span-2 text-right">Esperado</div>
-            <div className="col-span-1 text-right">Contado</div>
-            <div className="col-span-2 text-center">Diferencia</div>
+          <div className={`${COLUMNAS_LISTA} px-4 text-xs font-bold text-marino`}>
+            <div>Turno / Caja</div>
+            <div className="text-right">Esperado</div>
+            <div className="text-right">Contado</div>
+            <div className="text-center">Diferencia</div>
           </div>
 
           {/* Filas estilo tarjeta redondeada */}
@@ -214,37 +227,39 @@ export default function TabHistorialCierres({ recargarTrigger }) {
                     key={t.id_turno}
                     type="button"
                     onClick={() => seleccionarTurno(t)}
-                    className={`grid w-full grid-cols-12 items-center rounded-xl border px-4 py-3 text-left transition ${
+                    className={`${COLUMNAS_LISTA} w-full rounded-xl border px-4 py-3 text-left transition ${
                       seleccionado
                         ? 'border-marino bg-celeste/75 shadow-sm'
                         : 'border-marino/25 bg-white/75 hover:bg-celeste/25'
                     }`}
                   >
-                    <div className="col-span-4">
+                    <div className="min-w-0">
                       <p className="text-sm font-extrabold text-marino">
                         Turno #{String(t.id_turno).padStart(4, '0')}
                       </p>
-                      <p className="text-[11px] text-marino/70">
+                      <p className="truncate text-[11px] text-marino/70">
                         {formatearFecha(t.fecha_apertura)} · {formatearHora(t.fecha_apertura)} –{' '}
                         {formatearHora(t.fecha_cierre)}
                       </p>
+                      <p
+                        className="truncate text-[11px] text-marino/85"
+                        title={`${t.nombre_caja} · ${t.nombre_usuario}`}
+                      >
+                        {t.nombre_caja} · {t.nombre_usuario}
+                      </p>
                     </div>
 
-                    <div className="col-span-3 text-xs text-marino/85">
-                      {t.nombre_caja} · {t.nombre_usuario}
-                    </div>
-
-                    <div className="col-span-2 text-right text-sm font-medium text-marino">
+                    <div className={`${CIFRA} text-sm font-medium text-marino`}>
                       {moneda(t.total_esperado)}
                     </div>
 
-                    <div className="col-span-1 text-right text-sm font-medium text-marino">
+                    <div className={`${CIFRA} text-sm font-medium text-marino`}>
                       {moneda(t.total_contado)}
                     </div>
 
-                    <div className="col-span-2 flex justify-center">
+                    <div className="flex justify-center">
                       <span
-                        className={`inline-block min-w-[82px] rounded-full px-3 py-1 text-center text-xs font-bold text-white ${
+                        className={`inline-block min-w-[6.5rem] whitespace-nowrap rounded-full px-3 py-1 text-center text-xs font-bold tabular-nums text-white ${
                           dif === 0 ? 'bg-emerald-500' : 'bg-red-600'
                         }`}
                       >
@@ -256,10 +271,12 @@ export default function TabHistorialCierres({ recargarTrigger }) {
               })}
             </div>
           )}
+          </div>
+          </div>
         </div>
 
         {/* Columna Derecha: Panel fijo Detalle del turno */}
-        <div className="rounded-2xl border border-marino/30 bg-crema/40 p-6 shadow-sm lg:col-span-4">
+        <div className="min-w-0 rounded-2xl border border-marino/30 bg-crema/40 p-6 shadow-sm xl:col-span-5">
           {!detalleSeleccionado ? (
             <p className="py-10 text-center text-xs text-marino/65">
               Selecciona un turno de la lista para auditar su cierre.
@@ -279,22 +296,23 @@ export default function TabHistorialCierres({ recargarTrigger }) {
                 {formatearFecha(detalleSeleccionado.turno.fecha_cierre)}
               </p>
 
-              <div className="mt-4 flex justify-between text-sm">
+              <div className="mt-4 flex justify-between gap-3 text-sm">
                 <span className="text-marino/80">Fondo inicial</span>
-                <span className="font-semibold text-marino">
+                <span className={`${CIFRA} font-semibold text-marino`}>
                   {monedaEspacio(detalleSeleccionado.turno.monto_apertura)}
                 </span>
               </div>
 
               <h3 className="mt-4 text-sm font-extrabold text-marino">Desglose por método</h3>
 
-              <table className="mt-2 w-full text-xs">
+              <div className="mt-2 overflow-x-auto">
+              <table className="w-full text-xs">
                 <thead>
                   <tr className="text-marino/75">
-                    <th className="py-1 text-left font-semibold">Método</th>
-                    <th className="py-1 text-right font-semibold">Esperado</th>
-                    <th className="py-1 text-right font-semibold">Contado</th>
-                    <th className="py-1 text-right font-semibold">Dif.</th>
+                    <th className="py-1 pr-2 text-left font-semibold">Método</th>
+                    <th className="px-2 py-1 text-right font-semibold">Esperado</th>
+                    <th className="px-2 py-1 text-right font-semibold">Contado</th>
+                    <th className="py-1 pl-2 text-right font-semibold">Dif.</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-marino/10">
@@ -302,17 +320,17 @@ export default function TabHistorialCierres({ recargarTrigger }) {
                     const dif = r2(d.diferencia);
                     return (
                       <tr key={d.metodo_pago}>
-                        <td className="py-1.5 font-medium text-marino">
+                        <td className="whitespace-nowrap py-1.5 pr-2 font-medium text-marino">
                           {ETIQUETAS_METODO[d.metodo_pago] || d.metodo_pago}
                         </td>
-                        <td className="py-1.5 text-right text-marino/85">
+                        <td className={`${CIFRA} px-2 py-1.5 text-marino/85`}>
                           {moneda(d.monto_esperado)}
                         </td>
-                        <td className="py-1.5 text-right text-marino/85">
+                        <td className={`${CIFRA} px-2 py-1.5 text-marino/85`}>
                           {moneda(d.monto_contado)}
                         </td>
                         <td
-                          className={`py-1.5 text-right font-bold ${
+                          className={`${CIFRA} py-1.5 pl-2 font-bold ${
                             dif < 0 ? 'text-red-600' : 'text-marino'
                           }`}
                         >
@@ -323,26 +341,27 @@ export default function TabHistorialCierres({ recargarTrigger }) {
                   })}
                 </tbody>
               </table>
+              </div>
 
-              <div className="mt-4 flex justify-between text-sm">
+              <div className="mt-4 flex justify-between gap-3 text-sm">
                 <span className="text-marino/80">Total esperado</span>
-                <span className="font-semibold text-marino">
+                <span className={`${CIFRA} font-semibold text-marino`}>
                   {monedaEspacio(detalleSeleccionado.resumen.total_esperado)}
                 </span>
               </div>
 
               {/* Bloque destacado CONTADO en celeste */}
-              <div className="my-3 flex items-center justify-between rounded-xl bg-celeste px-4 py-3">
+              <div className="my-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-celeste px-4 py-3">
                 <span className="text-base font-extrabold text-marino">CONTADO</span>
-                <span className="text-xl font-extrabold text-marino">
+                <span className={`${CIFRA} text-xl font-extrabold text-marino`}>
                   {monedaEspacio(detalleSeleccionado.resumen.total_contado)}
                 </span>
               </div>
 
-              <div className="flex justify-between text-sm">
+              <div className="flex justify-between gap-3 text-sm">
                 <span className="text-marino/80">Diferencia</span>
                 <span
-                  className={`font-bold ${
+                  className={`${CIFRA} font-bold ${
                     r2(detalleSeleccionado.resumen.diferencia_total) < 0
                       ? 'text-red-600'
                       : 'text-marino'

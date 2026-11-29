@@ -1,4 +1,4 @@
-# Restaurante Orígenes SV: ERP y POS
+# Restaurante Tarantines: ERP y POS
 
 Proyecto de Programación Web 2026 (Caso 1). Stack: **Node.js + Express** (backend), **React** (frontend) y **PostgreSQL** (base de datos, en Docker).
 

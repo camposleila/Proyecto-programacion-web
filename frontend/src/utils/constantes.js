@@ -28,6 +28,7 @@ export const ROLES_POR_RUTA = {
   '/compras': ['administrador', 'gerente'],
   '/caja': ['administrador', 'gerente', 'cajero'],
   '/personal': ['administrador', 'gerente'],
+  '/administracion': ['administrador'],
   '/catalogo': ['administrador', 'gerente', 'cajero'],
   '/documento': ['administrador', 'gerente', 'cajero']
 };

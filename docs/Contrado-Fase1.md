@@ -78,7 +78,7 @@ Descripción: lista las sucursales activas.
 Respuesta 200:
 
 ```json
-{ "ok": true, "data": [ { "id_sucursal": 1, "nombre": "Orígenes Centro", "direccion": "San Salvador", "telefono": null } ] }
+{ "ok": true, "data": [ { "id_sucursal": 1, "nombre": "Tarantines Centro", "direccion": "San Salvador", "telefono": null } ] }
 ```
 
 ---
@@ -106,7 +106,7 @@ Respuesta 200:
   "ok": true,
   "data": [
     {
-      "id_empleado": 1, "id_sucursal": 1, "sucursal": "Orígenes Centro",
+      "id_empleado": 1, "id_sucursal": 1, "sucursal": "Tarantines Centro",
       "nombres": "Ana", "apellidos": "López", "dui": "01234567-8",
       "nit": null, "numero_isss": null, "numero_afp": null,
       "cargo": "Barista-Cocinero", "salario_mensual": 400, "fecha_ingreso": "2026-11-13T00:00:00.000Z", "activo": true

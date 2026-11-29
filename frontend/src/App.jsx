@@ -12,6 +12,7 @@ import ComprasPage from './pages/ComprasPage.jsx';
 import CajaPage from './pages/CajaPage.jsx';
 import PersonalPage from './pages/PersonalPage.jsx';
 import VentasPage from './pages/VentasPage.jsx';
+import AdministracionPage from './pages/AdministracionPage.jsx';
 
 // ─────────────────────────────────────────────────────────────
 // Tabla de rutas. Cada pareja reemplaza SOLO su <ProximamentePage />
@@ -42,6 +43,7 @@ export default function App() {
           {/* Resto del equipo */}
           <Route path="/ventas" element={<RutaProtegida ruta="/ventas"><VentasPage /></RutaProtegida>} />
           <Route path="/personal" element={<RutaProtegida ruta="/personal"><PersonalPage /></RutaProtegida>} />
+          <Route path="/administracion" element={<RutaProtegida ruta="/administracion"><AdministracionPage /></RutaProtegida>} />
           <Route path="*" element={<ProximamentePage nombre="Página no encontrada" />} />
         </Route>
       </Route>
