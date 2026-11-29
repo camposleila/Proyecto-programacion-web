@@ -17,5 +17,7 @@ input[type="radio"] { accent-color: #0E1C36; }
   .etiqueta { @apply mb-1 block text-sm font-medium; }
   .btn-oscuro { @apply rounded-xl bg-marino px-4 py-2 text-sm font-semibold text-crema hover:bg-marino/90 transition; }
   .btn-claro  { @apply rounded-xl border border-oliva/50 bg-crema px-4 py-2 text-sm font-semibold hover:bg-oliva/10 transition; }
+  .btn-pestana { @apply inline-flex items-center justify-center gap-2 rounded-xl border border-oliva/40 bg-white px-4 py-2 text-sm font-semibold text-marino transition hover:bg-celeste/30; }
+  .btn-pestana-activa { @apply border-marino bg-marino text-white shadow-sm hover:bg-marino/90; }
   .mensaje-exito { @apply rounded-xl border border-celeste bg-celeste/40 p-3 text-sm text-marino; }
 }

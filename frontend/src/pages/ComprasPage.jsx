@@ -27,7 +27,7 @@ export default function ComprasPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2 rounded-full bg-white p-1.5 shadow-sm ring-1 ring-marino/10">
+        <div className="flex flex-wrap gap-2">
           {PESTANAS.map(({ id, etiqueta, Icono }) => {
             const activa = tabActiva === id;
             return (
@@ -35,11 +35,7 @@ export default function ComprasPage() {
                 key={id}
                 type="button"
                 onClick={() => setTabActiva(id)}
-                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition ${
-                  activa
-                    ? 'bg-marino text-crema shadow-sm'
-                    : 'text-marino/75 hover:bg-crema hover:text-marino'
-                }`}
+                className={`btn-pestana ${activa ? 'btn-pestana-activa' : ''}`}
               >
                 <Icono size={15} />
                 {etiqueta}
