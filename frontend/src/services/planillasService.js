@@ -21,3 +21,15 @@ export async function obtenerPlanilla(id) {
 export async function generarPlanilla(datos) {
   return desempaquetar(await api.post('/planillas/generar', datos));
 }
+
+export async function aprobarPlanilla(id) {
+  return desempaquetar(await api.patch(`/planillas/${id}/aprobar`));
+}
+
+export async function pagarPlanilla(id) {
+  return desempaquetar(await api.patch(`/planillas/${id}/pagar`));
+}
+
+export async function eliminarBorradorPlanilla(id) {
+  return desempaquetar(await api.delete(`/planillas/${id}`));
+}
