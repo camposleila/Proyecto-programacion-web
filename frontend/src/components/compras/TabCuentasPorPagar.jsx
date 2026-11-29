@@ -104,11 +104,7 @@ export default function TabCuentasPorPagar({ recargarTrigger }) {
               key={btn.valor}
               type="button"
               onClick={() => setFiltroEstado(btn.valor)}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-                filtroEstado === btn.valor
-                  ? 'bg-marino text-crema'
-                  : 'bg-crema text-marino ring-1 ring-marino/15 hover:bg-celeste/40'
-              }`}
+              className={`btn-pestana ${filtroEstado === btn.valor ? 'btn-pestana-activa' : ''}`}
             >
               {btn.etiqueta}
             </button>

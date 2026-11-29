@@ -6,18 +6,18 @@ import { moneda, r2 } from '../../utils/dinero';
 // Factura / CCF en PDF. Recibe EXACTAMENTE el objeto `data` del contrato:
 //   { documento, cliente, detalle, atencion, pagos, totales }
 // `logo` es un data-URL PNG (ver utils/svgAPng.js).
-// Paleta oficial: Prussian Blue, Baby Blue Ice, Dusty Olive, Ivory (y Cotton Candy).
-// Los "suaves" son esos mismos colores mezclados con Ivory (react-pdf no usa Tailwind).
+// Paleta oficial: Prussian Blue, Baby Blue Ice, White, Dusty Olive (y Cotton Candy).
+// Los tonos suaves conservan las mezclas de la paleta sobre blanco.
 const C = {
   marino: '#0E1C36',
   celeste: '#AFCBFF',
   gris: '#7B886F',
-  crema: '#F9FBF2',
+  crema: '#FFFFFF',
   rosa: '#FFA0AC',
-  grisClaro: '#E6EAE2',   // oliva 15 % sobre ivory
-  borde: '#CDD3C4',       // oliva 35 % sobre ivory
-  zebra: '#EFF2E8',       // oliva 8 % sobre ivory
-  celesteSuave: '#DFEAF7' // celeste 35 % sobre ivory
+  grisClaro: '#EBEDE9',   // oliva 15 % sobre blanco
+  borde: '#D1D5CD',       // oliva 35 % sobre blanco
+  zebra: '#F4F5F3',       // oliva 8 % sobre blanco
+  celesteSuave: '#E3EDFF' // celeste 35 % sobre blanco
 };
 
 const s = StyleSheet.create({

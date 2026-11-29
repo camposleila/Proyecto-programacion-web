@@ -119,9 +119,7 @@ function Chip({ activo, onClick, children }) {
   return (
     <button
       onClick={onClick}
-      className={`rounded-lg border px-3.5 py-1 text-sm font-semibold transition ${
-        activo ? 'border-marino bg-marino text-crema' : 'border-marino bg-crema hover:bg-celeste/40'
-      }`}
+      className={`btn-pestana ${activo ? 'btn-pestana-activa' : ''}`}
     >
       {children}
     </button>
