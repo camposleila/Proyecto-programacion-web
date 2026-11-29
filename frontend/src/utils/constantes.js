@@ -24,7 +24,7 @@ export const ROLES_CON_DESCUENTO = ['Administrador', 'Gerente'];
 export const ROLES_POR_RUTA = {
   '/resumen': ['administrador', 'gerente'],
   '/ventas': ['administrador', 'gerente', 'cajero'],
-  '/inventario': ['administrador', 'gerente', 'barista'],
+  '/inventario': ['administrador', 'gerente', 'barista-cocinero'],
   '/compras': ['administrador', 'gerente'],
   '/caja': ['administrador', 'gerente', 'cajero'],
   '/personal': ['administrador', 'gerente'],
@@ -39,7 +39,7 @@ export function puedeAccederRuta(ruta, rol) {
 
 export function rutaInicialPorRol(rol) {
   const clave = String(rol || '').trim().toLowerCase();
-  if (clave === 'barista') return '/inventario';
+  if (clave === 'barista-cocinero') return '/inventario';
   if (['administrador', 'gerente', 'cajero'].includes(clave)) return '/catalogo';
   return '/login';
 }

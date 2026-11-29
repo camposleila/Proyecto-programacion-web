@@ -1,8 +1,44 @@
 import { api } from './api';
 import productosDemo from '../data/productos-demo.json';
 
+const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api').replace(/\/+$/, '');
+
 // La API responde { ok, data }. Se acepta también un arreglo directo.
 const desempaquetar = (r) => (r && r.data !== undefined ? r.data : r);
+
+export function resolverUrlImagenProducto(ruta) {
+  if (!ruta) return null;
+  const origenApi = API_URL.replace(/\/api\/?$/, '');
+  return new URL(ruta, `${origenApi}/`).toString();
+}
+
+export async function subirImagenProducto(idProducto, archivo) {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(archivo.type)) {
+    throw new Error('La imagen debe ser JPG, PNG o WEBP.');
+  }
+  if (archivo.size > 2 * 1024 * 1024) {
+    throw new Error('La imagen no puede pesar más de 2 MB.');
+  }
+
+  const formulario = new FormData();
+  formulario.append('imagen', archivo);
+  const token = localStorage.getItem('token');
+  const respuesta = await fetch(`${API_URL}/productos/${idProducto}/imagen`, {
+    method: 'PUT',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: formulario
+  });
+  const datos = await respuesta.json().catch(() => ({}));
+  if (!respuesta.ok) {
+    throw new Error(datos.mensaje || `Error ${respuesta.status}`);
+  }
+  return desempaquetar(datos);
+}
+
+export async function eliminarImagenProducto(idProducto) {
+  return desempaquetar(await api.delete(`/productos/${idProducto}/imagen`));
+}
+
 const NOMBRES_CATEGORIA_DEMO = {
   1: 'Bebidas calientes',
   2: 'Bebidas frías',
@@ -57,6 +93,14 @@ export async function listarCategorias() {
     id_categoria: c.id_categoria ?? c.id,
     nombre: c.nombre
   }));
+}
+
+export async function crearCategoriaProducto(nombre) {
+  return desempaquetar(await api.post('/categorias', { nombre }));
+}
+
+export async function eliminarCategoriaProducto(idCategoria) {
+  return desempaquetar(await api.delete(`/categorias/${idCategoria}`));
 }
 
 // Funciones para la administración de productos

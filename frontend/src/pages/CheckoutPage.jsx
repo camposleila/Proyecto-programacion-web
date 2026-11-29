@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { AlertCircle } from 'lucide-react';
 import { useCarrito } from '../context/CarritoContext';
 import { listarSucursales } from '../services/catalogosService';
@@ -216,14 +216,38 @@ export default function CheckoutPage() {
   };
 
   const nuevaVenta = () => {
+    const continuar = window.confirm(
+      'La venta ya se registró correctamente. Al volver al catálogo se vaciará el carrito. ¿Deseas continuar?'
+    );
+    if (!continuar) return;
     vaciar();
     setFactura(null);
     setVueltoFinal(0);
     navegar('/catalogo', { replace: true });
   };
 
-  // Sin productos (y sin venta recién hecha) no hay nada que cobrar
-  if (items.length === 0 && !factura) return <Navigate to="/catalogo" replace />;
+  // Si el carrito se vacía durante el checkout, no volver al catálogo sin avisar.
+  if (items.length === 0 && !factura) {
+    return (
+      <section className="mx-auto max-w-xl rounded-2xl border border-amber-300 bg-amber-50 p-6 text-center">
+        <h1 className="text-2xl font-bold">El carrito está vacío</h1>
+        <p className="mt-2 text-sm text-oliva">
+          Confirma antes de salir del checkout y volver al catálogo.
+        </p>
+        <button
+          type="button"
+          className="btn-oscuro mt-5"
+          onClick={() => {
+            if (window.confirm('El carrito está vacío. ¿Deseas volver al catálogo?')) {
+              navegar('/catalogo', { replace: true });
+            }
+          }}
+        >
+          Volver al catálogo
+        </button>
+      </section>
+    );
+  }
 
   return (
     <div>

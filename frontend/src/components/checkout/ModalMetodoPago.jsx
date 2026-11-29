@@ -9,7 +9,7 @@ import { MARCAS, calcularEfectivo, validarBitcoin, validarChivo, validarTarjeta 
 const ICONOS = { Banknote, CreditCard, Bitcoin, Wallet };
 
 const VACIO = {
-  recibido: '',
+  recibido: '', cvv: '',
   tipoTarjeta: 'CREDITO', numero: '', titular: '', exp: '', autorizacion: '',
   red: 'ONCHAIN', txid: '', montoBtc: '',
   telefono: '', titularChivo: '', idTransaccion: '',
@@ -26,7 +26,10 @@ export default function ModalMetodoPago({ abierto, onCerrar, onGuardar, maximo, 
   const [errores, setErrores] = useState({});
 
   useEffect(() => {
-    if (!abierto) return;
+    if (!abierto) {
+      setD((prev) => (prev.cvv || prev.numero) ? { ...prev, cvv: '', numero: '' } : prev);
+      return;
+    }
     setErrores({});
     if (editando) {
       setMetodo(editando.metodo_pago);
@@ -42,7 +45,11 @@ export default function ModalMetodoPago({ abierto, onCerrar, onGuardar, maximo, 
 
   const set = (campo, valor) => {
     setD((prev) => ({ ...prev, [campo]: valor }));
-    setErrores((prev) => ({ ...prev, [campo]: undefined }));
+    setErrores((prev) => ({
+      ...prev,
+      [campo]: undefined,
+      ...(campo === 'numero' ? { cvv: undefined } : {})
+    }));
   };
 
   const elegirMetodo = (valor) => {
@@ -82,7 +89,7 @@ export default function ModalMetodoPago({ abierto, onCerrar, onGuardar, maximo, 
       const r = validarTarjeta(d);
       e = { ...e, ...r.errores };
       referencia = `${MARCAS[r.marca]?.nombre || 'Tarjeta'} ${d.tipoTarjeta === 'DEBITO' ? 'débito' : 'crédito'} ****${r.ultimos4} · ${d.autorizacion.trim()}`;
-      datos = { ...d, numero: '' }; // el número completo no se conserva
+      datos = { ...d, numero: '', cvv: '' };
     } else if (metodo === 'BITCOIN') {
       e = { ...e, ...validarBitcoin(d).errores };
       referencia = `${d.red === 'LIGHTNING' ? 'Lightning' : 'On-chain'} ${d.txid.trim()} · ${d.montoBtc} BTC`;
@@ -94,6 +101,9 @@ export default function ModalMetodoPago({ abierto, onCerrar, onGuardar, maximo, 
     const hayErrores = Object.values(e).some(Boolean);
     setErrores(e);
     if (hayErrores) return;
+    if (metodo === 'TARJETA') {
+      setD((prev) => ({ ...prev, numero: '', cvv: '' }));
+    }
     onGuardar({ metodo_pago: metodo, monto: valor, referencia, datos, ...extra });
   };
 

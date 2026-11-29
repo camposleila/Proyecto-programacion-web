@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { api } from '../services/api';
 import logo from '../assets/tarantines_logo.svg';
+import { rutaInicialPorRol } from '../utils/constantes';
 
 export default function Login() {
   const [form, setForm] = useState({ nombre_usuario: '', password: '' });
@@ -24,7 +25,7 @@ export default function Login() {
       const d = r.data ?? r;
       localStorage.setItem('token', d.token);
       if (d.usuario) localStorage.setItem('usuario', JSON.stringify(d.usuario));
-      navegar(ubicacion.state?.desde || '/catalogo', { replace: true });
+      navegar(ubicacion.state?.desde || rutaInicialPorRol(d.usuario?.rol), { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {

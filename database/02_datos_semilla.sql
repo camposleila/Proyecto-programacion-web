@@ -2,7 +2,7 @@
    Datos semilla de Orígenes SV (PostgreSQL)
    ===================================================================== */
 INSERT INTO rol (nombre) VALUES
- ('Administrador'), ('Gerente'), ('Cajero'), ('Barista');
+ ('Administrador'), ('Gerente'), ('Cajero'), ('Barista-Cocinero');
 
 INSERT INTO sucursal (nombre, direccion) VALUES
  ('Orígenes Centro', 'San Salvador'),

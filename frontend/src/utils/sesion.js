@@ -23,6 +23,7 @@ export function getUsuario() {
   return {
     nombre: u.nombre_usuario || u.nombre || 'Usuario',
     rol: u.rol || u.nombre_rol || '',
+    id_usuario: u.id_usuario ?? u.usuario_id ?? null,
     id_empleado: u.id_empleado ?? u.empleado_id ?? null,
     codigo: u.codigo_empleado || u.codigo || (u.id_empleado != null ? String(u.id_empleado) : '—'),
     id_sucursal: u.id_sucursal ?? null

@@ -1,4 +1,4 @@
-import { MARCAS, detectarMarca, formatearTarjeta, formatearTelefono, formatearVencimiento, calcularEfectivo } from '../../../utils/validacionesPago';
+import { MARCAS, detectarMarca, formatearCVV, formatearTarjeta, formatearTelefono, formatearVencimiento, calcularEfectivo } from '../../../utils/validacionesPago';
 import { moneda } from '../../../utils/dinero';
 
 // Campo con etiqueta + mensaje de error
@@ -94,7 +94,20 @@ export function CamposTarjeta({ d, set, errores }) {
             value={d.autorizacion} onChange={(e) => set('autorizacion', e.target.value.toUpperCase())} />
         </Campo>
       </div>
-      <p className="text-xs text-oliva">Por seguridad solo se guardan la marca, los últimos 4 dígitos y el voucher; el número completo nunca se envía.</p>
+      <Campo id="cvv" etiqueta={`CVV · ${marca ? `${MARCAS[marca].cvv} dígitos` : '3 dígitos o 4 para American Express'}`} error={errores.cvv}>
+        <input
+          id="cvv"
+          type="password"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={MARCAS[marca]?.cvv || 4}
+          className={`${cls(errores.cvv)} font-mono tracking-widest`}
+          placeholder={marca ? '*'.repeat(MARCAS[marca].cvv) : '***'}
+          value={d.cvv}
+          onChange={(e) => set('cvv', formatearCVV(e.target.value, marca))}
+        />
+      </Campo>
+      <p className="text-xs text-oliva">Modo de prueba: se valida la marca, la longitud y el CVV, pero no se autoriza el pago. El número y el CVV no se envían ni se conservan; solo se guarda la marca, los últimos 4 dígitos y el voucher.</p>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { Plus, SquarePen, UtensilsCrossed } from 'lucide-react';
 import { moneda } from '../../utils/dinero';
+import { resolverUrlImagenProducto } from '../../services/productosService';
 
 export default function TarjetaProducto({ producto, cantidad, onAgregar, onEditar }) {
   return (
@@ -11,7 +12,7 @@ export default function TarjetaProducto({ producto, cantidad, onAgregar, onEdita
     >
       <div className="relative h-28 bg-oliva/10">
         {producto.imagen ? (
-          <img src={producto.imagen} alt={producto.nombre} className="h-full w-full object-cover" loading="lazy" />
+          <img src={resolverUrlImagenProducto(producto.imagen)} alt={producto.nombre} className="h-full w-full object-cover" loading="lazy" />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-oliva">
             <UtensilsCrossed size={36} />

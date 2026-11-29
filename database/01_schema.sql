@@ -321,6 +321,8 @@ CREATE TABLE planilla (
     fecha_fin    DATE NOT NULL,
     estado       VARCHAR(10) NOT NULL DEFAULT 'BORRADOR'
                  CHECK (estado IN ('BORRADOR','APROBADA','PAGADA')),
+    fecha_pago       TIMESTAMPTZ,                                 -- se llena al pasar a PAGADA
+    id_usuario_paga  INT REFERENCES usuario(id_usuario),          -- quién registró el pago
     CONSTRAINT uq_planilla UNIQUE (id_sucursal, anio, mes, quincena)
 );
 

@@ -9,10 +9,13 @@ import { useSearchParams } from 'react-router-dom';
 import FormularioProducto from '../components/inventario/FormularioProducto.jsx';
 import { getUsuario } from '../utils/sesion';
 import TablaMovimientos from '../components/inventario/TablaMovimientos.jsx';
+import GestionCategorias from '../components/inventario/GestionCategorias.jsx';
+import PanelTraslados from '../components/inventario/PanelTraslados.jsx';
 import ModalConfirmacion from '../components/ui/ModalConfirmacion.jsx';
 import {
   listarProductosInventario,
-  eliminarProducto
+  eliminarProducto,
+  resolverUrlImagenProducto
 } from '../services/productosService';
 
 const REGISTROS_POR_PAGINA = 10;
@@ -148,6 +151,13 @@ export default function InventarioPage() {
 
   const columnas = [
     {
+      campo: 'imagen_url',
+      titulo: 'Imagen',
+      render: (producto) => producto.imagen_url
+        ? <img src={resolverUrlImagenProducto(producto.imagen_url)} alt="" className="h-10 w-10 rounded-lg object-cover" />
+        : <span className="text-oliva">—</span>
+    },
+    {
       campo: 'id_producto',
       titulo: 'ID'
     },
@@ -220,8 +230,10 @@ export default function InventarioPage() {
 
   const pestanas = [
     { id: 'productos', nombre: 'Productos' },
+    { id: 'categorias', nombre: 'Categorías' },
     { id: 'existencias', nombre: 'Existencias' },
-    { id: 'movimientos', nombre: 'Movimientos' }
+    { id: 'movimientos', nombre: 'Movimientos' },
+    ...(puedeEditar ? [{ id: 'traslados', nombre: 'Traslados entre sucursales' }] : [])
   ];
 
   return (
@@ -232,11 +244,11 @@ export default function InventarioPage() {
           Inventario
         </h1>
         <p className="mt-1 text-sm text-oliva">
-          Administración de productos, recetas y existencias.
+          Administración de productos, categorías, existencias y traslados.
         </p>
       </div>
       {mensaje && (
-        <div className="flex items-center justify-between rounded-lg bg-green-100 p-3 text-sm text-green-700">
+        <div className="mensaje-exito flex items-center justify-between">
           <span>{mensaje}</span>
 
           <button
@@ -409,8 +421,16 @@ export default function InventarioPage() {
         <TablaExistencias />
       )}
 
+      {pestana === 'categorias' && (
+        <GestionCategorias puedeEditar={puedeEditar} />
+      )}
+
       {pestana === 'movimientos' && (
         <TablaMovimientos />
+      )}
+
+      {pestana === 'traslados' && puedeEditar && (
+        <PanelTraslados />
       )}
       {modalAbierto && puedeEditar && (
         <FormularioProducto
