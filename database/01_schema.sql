@@ -1,5 +1,5 @@
 /* =====================================================================
-   Restaurante Orígenes SV - ERP y POS
+   Restaurante Tarantines - ERP y POS
    Esquema de base de datos para PostgreSQL
    Lo ejecuta `npm run db:setup` (no hace falta correrlo a mano).
    Convención: tablas y columnas en minúsculas y snake_case.

@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { Home, ShoppingBag, Briefcase, Truck, Archive, Users, FileText } from 'lucide-react';
+import { Home, ShoppingBag, Briefcase, Truck, Archive, Users, FileText, Settings } from 'lucide-react';
 import logo from '../../assets/tarantines_logo.svg';
 import { getUsuario } from '../../utils/sesion';
 import { puedeAccederRuta } from '../../utils/constantes';
@@ -12,7 +12,9 @@ const ENLACES = [
   { a: '/ventas', texto: 'Ventas', Icono: ShoppingBag },
   { a: '/inventario', texto: 'Inventario', Icono: Briefcase },
   { a: '/compras', texto: 'Compras', Icono: Truck },
-  { a: '/personal', texto: 'Personal', Icono: Users }
+  { a: '/personal', texto: 'Personal', Icono: Users },
+  // Configuración general (sucursales): solo Administrador
+  { a: '/administracion', texto: 'Administración', Icono: Settings }
 ];
 
 export default function Sidebar({ abierto }) {

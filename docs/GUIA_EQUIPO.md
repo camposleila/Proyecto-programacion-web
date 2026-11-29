@@ -1,4 +1,4 @@
-# Guía de arranque para el equipo (Orígenes SV)
+# Guía de arranque para el equipo (Tarantines)
 
 Usamos **PostgreSQL en un contenedor de Docker propio del proyecto** (`origenes-postgres`). Todos usamos la misma configuración, así que no hay que editar nada. Tiempo estimado: 5 minutos.
 
