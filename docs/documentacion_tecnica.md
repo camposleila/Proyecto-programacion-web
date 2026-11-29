@@ -28,8 +28,9 @@ El restaurante Tarantines es un restaurante típico con distintas opciones salva
 3. Modelo de datos
 4. API REST: autenticación, roles, endpoints y flujos críticos
 5. Configuración, ejecución local y estado de pruebas
-6. Estado de implementación y observaciones
+6. Estado de implementación
 7. Declaración de uso de herramientas de IA
+8. Errores frecuentes
 
 ---
 
@@ -152,7 +153,7 @@ Proyecto-programacion-web/
 
 ### 2.2 Frontend: páginas y rutas
 
-Todas las rutas, salvo `/login`, pasan por `RutaProtegida`, que exige sesión y verifica el rol con `ROLES_POR_RUTA` (`utils/constantes.js`). Si el rol no tiene acceso, redirige a la ruta inicial del rol (`/inventario` para Barista; `/catalogo` para el resto).
+Todas las rutas, salvo `/login`, pasan por `RutaProtegida`, que exige sesión y verifica el rol con `ROLES_POR_RUTA` (`utils/constantes.js`). Si el rol no tiene acceso, redirige a la ruta inicial del rol (`/inventario` para Barista-Cocinero; `/catalogo` para el resto).
 
 | Ruta | Página | Roles con acceso | Estado |
 |---|---|---|---|
@@ -161,11 +162,11 @@ Todas las rutas, salvo `/login`, pasan por `RutaProtegida`, que exige sesión y 
 | `/checkout` | `CheckoutPage.jsx` | Administrador, Gerente, Cajero | Funcional |
 | `/documento/:id` | `DocumentoPage.jsx` (factura/CCF en PDF) | Administrador, Gerente, Cajero | Funcional |
 | `/resumen` | `ResumenPage.jsx` (indicadores) | Administrador, Gerente | Funcional |
-| `/inventario` | `InventarioPage.jsx` | Administrador, Gerente, Barista | Funcional |
+| `/inventario` | `InventarioPage.jsx` | Administrador, Gerente, Barista-Cocinero | Funcional |
 | `/compras` | `ComprasPage.jsx` | Administrador, Gerente | Funcional |
 | `/caja` | `CajaPage.jsx` | Administrador, Gerente, Cajero | Funcional |
-| `/ventas` | `ProximamentePage` | Administrador, Gerente, Cajero | Pendiente (historial de ventas) |
-| `/personal` | `ProximamentePage` | Administrador, Gerente | Pendiente (empleados, usuarios y planilla) |
+| `/ventas` | `VentasPage.jsx` (historial, indicadores y anulación) | Administrador, Gerente, Cajero | Funcional |
+| `/personal` | `PersonalPage.jsx` (empleados, planillas, parámetros legales y usuarios) | Administrador, Gerente | Funcional |
 
 La restricción por rol del frontend solo controla la navegación. La autorización real la aplica el backend en cada endpoint (sección 4.2).
 
@@ -407,7 +408,7 @@ Respuesta 200:
       "id_empleado": 1, "id_sucursal": 1, "sucursal": "Orígenes Centro",
       "nombres": "Ana", "apellidos": "López", "dui": "01234567-8",
       "nit": null, "numero_isss": null, "numero_afp": null,
-      "cargo": "Barista", "salario_mensual": 400, "fecha_ingreso": "2026-11-13T00:00:00.000Z", "activo": true
+      "cargo": "Barista-Cocinero", "salario_mensual": 400, "fecha_ingreso": "2026-11-13T00:00:00.000Z", "activo": true
     }
   ]
 }
@@ -431,7 +432,7 @@ Body (obligatorios: `id_sucursal`, `nombres`, `apellidos`, `dui`, `cargo`, `sala
 {
   "id_sucursal": 1, "nombres": "Ana", "apellidos": "López", "dui": "01234567-8",
   "nit": "0614-010190-101-1", "numero_isss": "123456789", "numero_afp": "987654321",
-  "cargo": "Barista", "salario_mensual": 400, "fecha_ingreso": "2026-11-13"
+  "cargo": "Barista-Cocinero", "salario_mensual": 400, "fecha_ingreso": "2026-11-13"
 }
 ```
 
@@ -793,7 +794,7 @@ Tramos de renta quincenal cargados en la semilla:
 
 [VERIFICAR: que estos valores coincidan con la tabla de retención vigente publicada por el Ministerio de Hacienda]
 
-Estado del frontend: el backend de planillas está completo, pero la pantalla `/personal` todavía muestra "Próximamente".
+Estado del frontend: la pantalla `/personal` (`PersonalPage.jsx`, pestaña **Planillas**) genera la planilla, muestra el detalle y permite aprobarla, marcarla como pagada o eliminar el borrador.
 
 ---
 
@@ -884,14 +885,14 @@ Versión 1.1. _En revisión_
 
 ---
 
-## 6. Declaración de uso de herramientas de IA
+## 7. Declaración de uso de herramientas de IA
 
 Esta documentación fue redactada con apoyo de Claude (Anthropic) a partir del código del repositorio, para corregir errores gramaticales o de ortografía y para mejorar redacción y agilizar el formato. Fue revisada por el equipo para hacerle las mejoras y correcciones necesarias.
 
 [Agregar acá las IA pendientes]
 
 
-## 7. Errores frecuentes
+## 8. Errores frecuentes
 
 | Error | Causa probable |
 |---|---|
