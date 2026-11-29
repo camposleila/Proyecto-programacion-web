@@ -5,7 +5,7 @@ export default {
     extend: {
       colors: {
         marino: '#0E1C36', // Prussian Blue
-        crema: '#F9FBF2',  // Ivory
+        crema: '#FFFFFF',  // White
         rosa: '#FFA0AC',   // Cotton Candy
         celeste: '#AFCBFF',// Baby Blue Ice
         oliva: '#7B886F'   // Dusty Olive

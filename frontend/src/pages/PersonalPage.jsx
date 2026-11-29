@@ -522,9 +522,7 @@ export default function PersonalPage() {
             type="button"
             key={item.id}
             onClick={() => { setPestana(item.id); setError(''); setMensaje(''); }}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-              pestana === item.id ? 'bg-marino text-crema' : 'border border-oliva/40 hover:bg-oliva/10'
-            }`}
+            className={`btn-pestana ${pestana === item.id ? 'btn-pestana-activa' : ''}`}
           >{item.etiqueta}</button>
         ))}
       </nav>

@@ -266,11 +266,7 @@ export default function InventarioPage() {
             key={item.id}
             type="button"
             onClick={() => setPestana(item.id)}
-            className={
-              pestana === item.id
-                ? 'btn-oscuro'
-                : 'btn-claro'
-            }
+            className={`btn-pestana ${pestana === item.id ? 'btn-pestana-activa' : ''}`}
           >
             {item.nombre}
           </button>

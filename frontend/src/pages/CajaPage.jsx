@@ -29,11 +29,7 @@ export default function CajaPage() {
         <button
           type="button"
           onClick={() => cambiarTab('turno')}
-          className={`rounded-xl px-5 py-2 text-xs font-bold transition ${
-            tabActiva === 'turno'
-              ? 'bg-marino text-crema shadow-sm'
-              : 'border border-marino/30 bg-white text-marino hover:bg-marino/5'
-          }`}
+          className={`btn-pestana ${tabActiva === 'turno' ? 'btn-pestana-activa' : ''}`}
         >
           Turno actual
         </button>
@@ -41,11 +37,7 @@ export default function CajaPage() {
         <button
           type="button"
           onClick={() => cambiarTab('historial')}
-          className={`rounded-xl px-5 py-2 text-xs font-bold transition ${
-            tabActiva === 'historial'
-              ? 'bg-marino text-crema shadow-sm'
-              : 'border border-marino/30 bg-white text-marino hover:bg-marino/5'
-          }`}
+          className={`btn-pestana ${tabActiva === 'historial' ? 'btn-pestana-activa' : ''}`}
         >
           Historial de cierres
         </button>
