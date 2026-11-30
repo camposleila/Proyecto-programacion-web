@@ -4,7 +4,7 @@ Proyecto de Cátedra, Programación Web, Ciclo 02-2026. Caso de negocio 1.
 
 Repositorio: [Proyecto-programacion-web](https://github.com/camposleila/Proyecto-programacion-web.git)
 
-Investigación IEEE: []()
+Investigación IEEE: [Paper de investigación y estimacion de costos](paper-investigacion-proyecto.pdf)
 
 | Rol (es) | Integrante del equipo | Carnet| 
 |---|---| ---|
