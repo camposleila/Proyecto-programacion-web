@@ -181,7 +181,7 @@ La restricción por rol del frontend solo controla la navegación. La autorizaci
 
 ## 3. Modelo de datos
 
-El esquema está en `database/AQUI VA EL MODELO RELACIONAL.sql`. 
+El esquema está en `database/01_schema.sql`. Y el diagrama entidad-relación (modelo relacional) de la base se puede consultar en `database/modelo-relacional.png`
 
 Convenciones: tablas y columnas en minúsculas y `snake_case`; llaves primarias `INT GENERATED ALWAYS AS IDENTITY`; montos en `NUMERIC(12,2)`; cantidades de inventario en `NUMERIC(12,3)` o `NUMERIC(14,3)`; estados controlados con `CHECK`.
 
