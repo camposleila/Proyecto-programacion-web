@@ -1,5 +1,6 @@
-# PostgreSQL para el proyecto Tarantines.
-# Uso: docker compose up -d      (desde la raíz del proyecto)
+# PostgreSQL y backend del proyecto
+# Uso: docker compose up -d --build (desde la raíz del proyecto)
+
 services:
   db:
     image: postgres:16-alpine
@@ -9,7 +10,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:-Admin123!}
     ports:
-      - "${DB_PORT:-5433}:5432"      # puerto 5433 para no chocar con otros Postgres en 5432
+      - "${DB_PORT:-5433}:5432" # puerto 5433 para no chocar con otros Postgres en 5432
     volumes:
       - origenes_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -17,6 +18,25 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: origenes-backend
+    restart: unless-stopped
+    env_file:
+      - ./.env
+    environment:
+      NODE_ENV: production
+      PORT: ${PORT:-3000}
+      DB_HOST: db
+      DB_PORT: 5432
+    ports:
+      - "127.0.0.1:${PORT:-3000}:${PORT:-3000}"
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   origenes_pgdata:
