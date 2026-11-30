@@ -8,9 +8,8 @@ Sistema web integral diseñado para administrar la operación comercial, inventa
 
 * **Frontend:** React.js + Vite
 * **Backend:** Node.js + Express
-* **Base de Datos:** PostgreSQL (driver `pg` con conversión automática de `NUMERIC` a número)
+* **Base de Datos:** PostgreSQL
 * **Autenticación y Seguridad:** JSON Web Tokens (`JWT`) + `bcryptjs`
-* **Pruebas de API:** Postman (colecciones versionadas en `/postman`)
 
 ---
 
@@ -48,5 +47,16 @@ npm run dev
 
 Prueba: `http://localhost:3000/api/health`
 
-## Enlace a flujo de trabajo de trabajo 
-[Enlace](https://mirror-tech-uca.atlassian.net/?continue=https%3A%2F%2Fmirror-tech-uca.atlassian.net%2Fwelcome%2Fsoftware%3FprojectId%3D10000&atlOrigin=eyJpIjoiMzA4MGZmYmNlNDJlNDBlYmI1MzNjYWQ2OTc0YjUwMmUiLCJwIjoiamlyYS1zb2Z0d2FyZSJ9)
+## Enlace a flujo de trabajo
+[Flujo de trabajo - Jira](https://mirror-tech-uca.atlassian.net/?continue=https%3A%2F%2Fmirror-tech-uca.atlassian.net%2Fwelcome%2Fsoftware%3FprojectId%3D10000&atlOrigin=eyJpIjoiMzA4MGZmYmNlNDJlNDBlYmI1MzNjYWQ2OTc0YjUwMmUiLCJwIjoiamlyYS1zb2Z0d2FyZSJ9)
+
+| Rol (es) | Integrante del equipo | Carnet| 
+|---|---| ---|
+| Project manager y Scrum master | Leila Campos | 00141525 |
+| DBA y Desarrollador Backend | Carlos Mogollón | 00181425 |
+| Desarrollador Backend | Johalmo Estrada | 00138821 |
+| Desarrollador Backend | Manuel Tobar | 00067425 |
+| Desarrollador Backend | Andy Ochoa | 00064825 |
+| Desarrollador Frontend | Victor Rivera | 00063925 |
+| Desarrollador Frontend | Claudia Pocasangre | 00005225 |
+| Desarrollador Frontend | Ernesto Palacios | 00119525 |
