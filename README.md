@@ -30,7 +30,7 @@ Proyecto-programacion-web/
 ├── docs/                 documentación (guía de arranque, etc.)
 ├── frontend/src/         assets, components, services (api.js)
 ├── postman/              colección de pruebas de la API
-├── docker-compose.yml    PostgreSQL del proyecto
+├── docker-compose.yml    PostgreSQL (db) y backend (API) del proyecto
 └── .env.example          variables de entorno (copiar como .env)
 ```
 
@@ -38,7 +38,7 @@ Proyecto-programacion-web/
 
 ```bash
 copy .env.example .env      # Mac/Linux: cp .env.example .env
-docker compose up -d        # levanta PostgreSQL (puerto 5433)
+docker compose up -d db     # levanta solo PostgreSQL (puerto 5433)
 cd backend
 npm install
 npm run db:setup            # crea usuario, base, tablas y semilla
@@ -46,6 +46,8 @@ npm run dev
 ```
 
 Prueba: `http://localhost:3000/api/health`
+
+`docker compose up -d` (sin `db`) también levanta el backend en Docker en el puerto 3000; en ese caso no ejecutes `npm run dev` en `backend`. Para el frontend en local, usa `VITE_API_URL=http://localhost:3000/api` en `frontend/.env`. Los pasos completos están en la sección 5.3 de `docs/documentacion_tecnica.md`.
 
 ## Enlace a flujo de trabajo
 [Flujo de trabajo - Jira](https://mirror-tech-uca.atlassian.net/?continue=https%3A%2F%2Fmirror-tech-uca.atlassian.net%2Fwelcome%2Fsoftware%3FprojectId%3D10000&atlOrigin=eyJpIjoiMzA4MGZmYmNlNDJlNDBlYmI1MzNjYWQ2OTc0YjUwMmUiLCJwIjoiamlyYS1zb2Z0d2FyZSJ9)

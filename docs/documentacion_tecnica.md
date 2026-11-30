@@ -51,7 +51,7 @@ El sistema sigue una arquitectura cliente-servidor de tres capas:
 - **Frontend:** aplicación de una sola página (SPA). Todas las llamadas a la API pasan por `frontend/src/services/api.js`, que usa `fetch`, agrega el token JWT guardado en `localStorage` y convierte cualquier respuesta con error HTTP en una excepción con el `mensaje` del backend.
 - **Backend:** API REST en Express. Todas las rutas cuelgan de `/api` (`backend/app.js`). La lógica de negocio vive en controladores o directamente en los archivos de rutas (ver sección 2).
 - **Base de datos:** PostgreSQL 16 en Docker. El backend usa un único `Pool` de `pg` (`backend/config/db.js`) y la función `withTransaction` para operaciones de varias sentencias.
-- **Archivos:** las imágenes de productos se guardan en `backend/uploads/productos/` y se sirven como estáticos en `/uploads/...`.
+- **Archivos:** las imágenes de productos se guardan en `backend/uploads/productos/` y se sirven como estáticos en `/uploads/...`. Cuando el backend corre en Docker, se guardan en la carpeta `uploads/productos/` de la raíz del proyecto, que `docker-compose.yml` monta en `/app/uploads` del contenedor.
 
 ### 1.2 Stack tecnológico (versiones de `package.json`)
 
@@ -104,6 +104,8 @@ Proyecto-programacion-web/
 │   ├── uploads/productos/      Imágenes subidas (no versionadas)
 │   ├── datos_quemados/         JSON de ejemplo de la fase inicial (el código ya no lo usa)
 │   ├── tests/                  Vacía (ver sección 5.4)
+│   ├── Dockerfile              Imagen del backend (node:22-alpine, corre como el usuario node)
+│   ├── .dockerignore           Archivos que no se copian a la imagen
 │   └── package.json            Dependencias y scripts del backend
 ├── database/
 │   ├── 01_schema.sql           Esquema: 30 tablas, índices y 1 vista
@@ -127,7 +129,8 @@ Proyecto-programacion-web/
 │       └── data/               productos-demo.json (respaldo si la API no responde)
 ├── docs/                       documentacion_tecnica.md
 ├── postman/                    Colección de Postman (origenes_sv.postman_collection.json)
-├── docker-compose.yml          Contenedor de PostgreSQL
+├── uploads/productos/          Imágenes subidas cuando el backend corre en Docker (se crea al levantarlo)
+├── docker-compose.yml          Servicios db (PostgreSQL) y backend (API)
 ├── .env.example                Plantilla de variables de entorno del backend
 └── README.md                   Presentación del proyecto y arranque rápido
 ```
@@ -857,7 +860,7 @@ Estado del frontend: la pantalla `/personal` (`PersonalPage.jsx`, pestaña **Pla
 
 ### 5.1 Requisitos
 
-- Docker Desktop (para PostgreSQL).
+- Docker Desktop (para PostgreSQL y, si se desea, el backend).
 - Node.js (versión mínima: 18) LTS y npm.
 - Git.
 
@@ -867,8 +870,8 @@ Estado del frontend: la pantalla `/personal` (`PersonalPage.jsx`, pestaña **Pla
 
 | Variable | Valor de ejemplo | Uso |
 |---|---|---|
-| `DB_HOST` | `localhost` | Host de PostgreSQL |
-| `DB_PORT` | `5433` | Puerto publicado por el contenedor (5433 para no chocar con un PostgreSQL local en 5432) |
+| `DB_HOST` | `localhost` | Host de PostgreSQL. Si el backend corre en Docker, `docker-compose.yml` lo reemplaza por `db` |
+| `DB_PORT` | `5433` | Puerto publicado por el contenedor (5433 para no chocar con un PostgreSQL local en 5432). Si el backend corre en Docker, `docker-compose.yml` lo reemplaza por `5432` |
 | `DB_ADMIN_USER` | `postgres` | Superusuario; solo lo usa `db:setup` |
 | `DB_ADMIN_PASSWORD` | (ver `.env.example`) | Clave del superusuario; también la usa `docker-compose.yml` |
 | `DB_NAME` | `origenes_sv` | Base de datos del proyecto |
@@ -884,15 +887,22 @@ Estado del frontend: la pantalla `/personal` (`PersonalPage.jsx`, pestaña **Pla
 |---|---|---|
 | `VITE_API_URL` | `http://localhost:3000/api` | URL base de la API; debe terminar en `/api` |
 
+`frontend/.env.example` trae `VITE_API_URL=/api`. Ese valor sirve cuando el frontend compilado se publica en el mismo servidor que redirige `/api` y `/uploads` al backend. Para desarrollo local con `npm run dev`, cámbialo a `http://localhost:3000/api` en `frontend/.env`, porque Vite no tiene configurada esa redirección.
+
 ### 5.3 Ejecución local
+
+`docker compose up -d` levanta **dos** contenedores: `origenes-postgres` (base de datos, puerto 5433) y `origenes-backend` (API, puerto 3000). Hay dos formas de trabajar; elige solo una, porque las dos usan el puerto 3000.
+
+**Opción A: backend con Node (recomendada para desarrollar)**
 
 ```bash
 # 1. Variables de entorno (en la raíz)
 copy .env.example .env                 # Mac/Linux: cp .env.example .env
 copy frontend\.env.example frontend\.env
+# En frontend\.env cambia VITE_API_URL a http://localhost:3000/api
 
-# 2. Base de datos
-docker compose up -d                   # contenedor origenes-postgres en el puerto 5433
+# 2. Base de datos (solo el servicio db)
+docker compose up -d db                # contenedor origenes-postgres en el puerto 5433
 
 # 3. Backend
 cd backend
@@ -906,6 +916,21 @@ cd frontend
 npm install
 npm run dev                            # http://localhost:5173
 ```
+
+**Opción B: backend en Docker**
+
+```bash
+# 1. Variables de entorno: igual que en la opción A
+
+# 2. Base de datos y backend
+docker compose up -d --build           # origenes-postgres (5433) y origenes-backend (3000)
+docker compose exec backend npm run db:setup   # solo la primera vez
+docker compose exec backend npm run db:admin   # solo la primera vez
+
+# 3. Frontend: igual que el paso 4 de la opción A
+```
+
+En la opción B, el backend no recarga los cambios del código: después de modificar algo en `backend/`, vuelve a ejecutar `docker compose up -d --build backend`.
 
 Scripts disponibles:
 
@@ -950,6 +975,8 @@ Versión 1.0
 | `La base ya tiene las tablas` | Usa `npm run db:reset` |
 | `Faltan DB_ADMIN_PASSWORD o DB_PASSWORD` | No existe el `.env` en la raíz del proyecto |
 | `relation "xxx" does not exist` | Nombre de tabla mal escrito (recuerda el snake_case en minúsculas) o no se corrió `db:setup` |
+| `EADDRINUSE` en el puerto 3000 al ejecutar `npm run dev` en `backend` | El contenedor `origenes-backend` ya ocupa el puerto. Detenlo con `docker compose stop backend` o usa la opción B de la sección 5.3 |
+| El frontend no puede iniciar sesión ni cargar datos en `npm run dev` | `VITE_API_URL` en `frontend/.env` vale `/api`. Cámbialo a `http://localhost:3000/api` y reinicia `npm run dev` |
 
 
 
