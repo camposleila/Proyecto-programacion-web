@@ -8,8 +8,13 @@ const desempaquetar = (r) => (r && r.data !== undefined ? r.data : r);
 
 export function resolverUrlImagenProducto(ruta) {
   if (!ruta) return null;
+  if (/^https?:\/\//i.test(ruta)) return ruta;
+
   const origenApi = API_URL.replace(/\/api\/?$/, '');
-  return new URL(ruta, `${origenApi}/`).toString();
+  const base = /^https?:\/\//i.test(origenApi) ? origenApi : window.location.origin;
+  const rutaNormalizada = ruta.startsWith('/') ? ruta : `/${ruta}`;
+
+  return new URL(rutaNormalizada, `${base}/`).toString();
 }
 
 export async function subirImagenProducto(idProducto, archivo) {
