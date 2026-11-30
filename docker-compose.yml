@@ -10,7 +10,10 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:-Admin123!}
     ports:
-      - "${DB_PORT:-5433}:5432" # puerto 5433 para no chocar con otros Postgres en 5432
+      # Solo accesible desde la misma máquina (127.0.0.1). Docker se salta el firewall del
+      # servidor, así que sin esto la base quedaría expuesta a internet. El backend en Docker
+      # no usa este puerto: se conecta por la red interna con DB_HOST=db.
+      - "127.0.0.1:${DB_PORT:-5433}:5432" # puerto 5433 para no chocar con otros Postgres en 5432
     volumes:
       - origenes_pgdata:/var/lib/postgresql/data
     healthcheck:
