@@ -17,7 +17,7 @@ Investigación IEEE: []()
 | Desarrollador Frontend | Claudia Pocasangre | 00005225 |
 | Desarrollador Frontend | Ernesto Palacios | 00119525 |
 
-Este documento describe la solución implementada por el grupo Mirror-code en la solución al caso de negocio implementado como proyecto final de catedra de programación. 
+Este documento describe la solución implementada por el grupo Mirror Tech en la solución al caso de negocio implementado como proyecto final de catedra de programación. 
 
 El restaurante Tarantines es un restaurante típico con distintas opciones salvadoreñas, en el cual se implementó una pagina que permite realizar ventas, facturaciones, inventario, recetas, compras, proveedores, caja, flujos y la gestión de empleados. 
 

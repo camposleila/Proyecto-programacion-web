@@ -1,4 +1,6 @@
-# Orígenes SV: ERP Y POS
+# Tarantines SV: ERP Y POS
+
+## Proyecto desarrollado por Mirror Tech
 
 Sistema web integral diseñado para administrar la operación comercial, inventario basado en recetas, turnos de caja, compras a proveedores y planilla quincenal de **Tarantines**. Desarrollado como proyecto de **Programación Web (Caso 1)** por un equipo de 8 integrantes.
 
@@ -23,7 +25,6 @@ Proyecto-programacion-web/
 │   ├── middleware/       manejo de errores, autenticación, roles
 │   ├── routes/           rutas de la API (una por módulo)
 │   ├── scripts/          setup-db.js (crea la base, tablas y semilla)
-│   ├── tests/
 │   ├── app.js            configuración de Express
 │   └── server.js         arranque del servidor
 ├── database/             scripts SQL (esquema y datos semilla)
